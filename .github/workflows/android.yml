@@ -74,7 +74,7 @@ jobs:
       - name: Unit tests and debug build
         env:
           DROPLET_SHOTS: ${{ runner.temp }}/screens
-        run: ./gradlew --no-daemon --stacktrace -PtestHeap=1536m testDebugUnitTest assembleDebug
+        run: ./gradlew --no-daemon --stacktrace -PtestHeap=1536m testDebugUnitTest assembleDebug assembleRelease
 
       - name: Upload the rendered screens
         if: always()
@@ -118,4 +118,14 @@ jobs:
         with:
           name: droplet-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 7
+
+      # the release build, signed with the debug key because the release key never leaves
+      # the maintainer's machine: re-sign it there with apksigner before publishing
+      - name: Upload the release APK (to re-sign)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: droplet-release-apk-unsigned
+          path: android/app/build/outputs/apk/release/*.apk
           retention-days: 7
