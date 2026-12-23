@@ -97,6 +97,21 @@ def test_the_relation_dialog_has_two_big_choices(win):
     assert dlg.result() == dlg.DialogCode.Accepted and dlg.relation == "other"
 
 
+def test_the_relation_choices_stay_tall_under_the_style_sheet(qapp, win):
+    # the general button rule (min-height: 20px) once squashed both choices into a thin strip
+    from droplet_agent.app.main import follow_scheme
+    from droplet_agent.app.perms import RelationDialog
+    follow_scheme(qapp)
+    dlg = RelationDialog(win, "anna-phone", "4817")
+    dlg.show()
+    qapp.processEvents()
+    dlg.adjustSize()
+    qapp.processEvents()
+    for b in dlg.choice.buttons.values():
+        assert b.minimumHeight() >= 76 and b.isVisible()
+    dlg.reject()
+
+
 def test_pause_and_resume_a_device(win, demo):
     page = win.pages["devices"]
     phone = next(p for p in demo.peers if p["fp"] == PHONE_FP)
