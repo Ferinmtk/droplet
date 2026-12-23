@@ -327,3 +327,14 @@ def test_installs_on_a_mac(tmp_path, server, wheel):
     assert r.returncode == 0, r.stdout + r.stderr
     assert "Creating" not in r.stdout
     assert (home / ".zprofile").read_text().count(".local/bin") == 1
+
+
+def test_the_wheel_carries_the_windows_fonts_and_their_licences(wheel):
+    import io
+    import zipfile
+    names = set(zipfile.ZipFile(io.BytesIO(wheel)).namelist())
+    fonts = {n for n in names if n.startswith("droplet_agent/app/fonts/")}
+    assert {"droplet_agent/app/fonts/BricolageGrotesque-ExtraBold.ttf",
+            "droplet_agent/app/fonts/PlusJakartaSans-Regular.ttf",
+            "droplet_agent/app/fonts/OFL-BricolageGrotesque.txt",
+            "droplet_agent/app/fonts/OFL-PlusJakartaSans.txt"} <= fonts
