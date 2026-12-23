@@ -171,6 +171,8 @@ class MeshNode(
     val gatewayScan = Hotspot.GatewayScan()
     /** The devices that asked this phone who it is. */
     val knocks = Hotspot.Knocks(identity.fp)
+    /** Devices the Pair screen's scan of this Wi-Fi found ([PeerScan]). */
+    val scanFinds = PeerScan.Finds()
     /** What each linked peer said about how it treats this phone (its `perm`): a hint only. */
     val remotePerm = ConcurrentHashMap<String, Perms.Remote>()
     /** fp → the last thing it refused, and why. */
@@ -557,6 +559,27 @@ class MeshNode(
         val now = gatewayScan.peers()
         if (now.map { it.fp }.toSet() != before) host.onChanged()
         return now
+    }
+
+    /**
+     * Asks the device at [address]:[port] who it is, with the hotspot hello
+     * ([Hotspot.ask]): the Pair screen's scan of this Wi-Fi ([PeerScan]).
+     * A droplet device that answers is listed for pairing, and lists this
+     * phone in turn. Blocks.
+     */
+    fun helloAt(address: String, port: Int): Seen? {
+        if (stopped) return null
+        val mine = Hotspot.me(peerId, identity.fp, host.deviceName(), listeningPort)
+        val seen = try {
+            Hotspot.ask(address, port, mine)?.takeIf { it.fp != identity.fp }
+        } catch (e: Exception) {
+            null
+        } ?: return null
+        if (scanFinds.put(seen)) {
+            host.log("mesh: ${seen.name} answered at $address: it can be paired with")
+            host.onChanged()
+        }
+        return seen
     }
 
     /** Tests: whether [gateway] turned out not to be the peer [fp] on this network. */
@@ -1820,15 +1843,15 @@ class MeshNode(
 
     /**
      * Devices on this network: announcing themselves over mDNS, at the
-     * gateway, or that asked this phone who it is (a hotspot, §9.10). One
-     * each, mDNS first.
+     * gateway, that asked this phone who it is (a hotspot, §9.10) or that
+     * the Pair screen's scan found ([PeerScan]). One each, mDNS first.
      */
-    fun nearby(): List<Seen> {
-        val out = directory?.peers()?.filter { it.fp != identity.fp }.orEmpty().toMutableList()
-        val fps = out.map { it.fp }.toMutableSet()
-        for (s in gatewayScan.peers() + knocks.peers()) if (s.fp != identity.fp && fps.add(s.fp)) out += s
-        return out
-    }
+    fun nearby(): List<Seen> =
+        PeerScan.merge(identity.fp, directory?.peers().orEmpty(), gatewayScan.peers(), knocks.peers(), scanFinds.peers())
+
+    /** Like [nearby], without what the scan found: the devices a scan needn't ask again. */
+    fun nearbyWithoutScan(): List<Seen> =
+        PeerScan.merge(identity.fp, directory?.peers().orEmpty(), gatewayScan.peers(), knocks.peers())
 
     /** How a peer is reachable now, for screens: "lan", "tailnet", "hub", "seen" (on the LAN, no link yet), or "offline". */
     fun route(e: TrustList.Entry): String {

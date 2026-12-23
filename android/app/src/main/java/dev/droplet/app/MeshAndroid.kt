@@ -2,11 +2,19 @@ package dev.droplet.app
 
 import android.content.ContentValues
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
+import android.util.Log
 import dev.droplet.app.mesh.MeshFiles
 import dev.droplet.app.mesh.Seen
 import dev.droplet.app.mesh.PeerDirectory
@@ -18,20 +26,41 @@ import java.io.File
  * `_droplet-peer._tcp` on the mesh port with the TXT records, and browses
  * for other peers with the same code that finds hubs ([Discovery]).
  * An announcement is only a hint: the connection is checked by fingerprint.
+ *
+ * Announcing can fail (NsdManager says so in a callback, or throws): each
+ * failure is logged, a short TXT set ([minimalTxt]) is tried once, and then
+ * the whole thing again after 2 s, 5 s, 15 s and every minute after that.
+ * A new Wi-Fi (or new addresses on it) announces again.
  */
 class NsdPeerDirectory(context: Context) : PeerDirectory {
     private val app = context.applicationContext
-    private val nsd = app.getSystemService(NsdManager::class.java)
+    private val nsd: NsdManager? = runCatching { app.getSystemService(NsdManager::class.java) }.getOrNull()
+    private val main = Handler(Looper.getMainLooper())
     private var registration: NsdManager.RegistrationListener? = null
     private var browsing: Discovery.Handle? = null
     @Volatile private var seen: List<Seen> = emptyList()
     private var port = 0
     private var ownFp = ""
+    private var txt: Map<String, String> = emptyMap()
+    /** Bumped on each attempt: callbacks from an older one are ignored. */
+    private var generation = 0
+    /** Failed rounds in a row, for the back-off. */
+    private var failures = 0
+    private var closed = false
+    private var netCallback: ConnectivityManager.NetworkCallback? = null
+    /** Each Wi-Fi or Ethernet network's addresses, to tell when they change. */
+    private val networks = HashMap<Network, Set<String>>()
+    private var lastAddresses: Set<String> = emptySet()
 
     override fun start(port: Int, txt: Map<String, String>, onSeen: (Seen) -> Unit) {
-        this.port = port
-        ownFp = txt["fp"].orEmpty()
-        register(txt)
+        synchronized(this) {
+            this.port = port
+            this.txt = txt
+            ownFp = txt["fp"].orEmpty()
+            closed = false
+        }
+        register(minimal = false)
+        watchNetworks()
         browsing = Discovery.browseType(app, SERVICE_TYPE, ::parse, onChange = { list ->
             val others = list.filter { it.fp != ownFp }
             val before = seen
@@ -41,42 +70,131 @@ class NsdPeerDirectory(context: Context) : PeerDirectory {
     }
 
     @Synchronized
-    private fun register(txt: Map<String, String>) {
-        nsd ?: return
-        val label = (txt["name"] ?: "droplet").replace(Regex("[^\\w\\- ]"), "").take(40).trim().ifEmpty { "droplet" }
+    private fun register(minimal: Boolean) {
+        val n = nsd ?: return
+        if (closed) return
+        main.removeCallbacks(retry)
+        val g = ++generation
+        val p = port
+        val records = if (minimal) minimalTxt(txt) else txt
         val listener = object : NsdManager.RegistrationListener {
-            override fun onServiceRegistered(info: NsdServiceInfo) = Unit
-            override fun onRegistrationFailed(info: NsdServiceInfo, errorCode: Int) = Unit
-            override fun onServiceUnregistered(info: NsdServiceInfo) = Unit
-            override fun onUnregistrationFailed(info: NsdServiceInfo, errorCode: Int) = Unit
-        }
-        runCatching {
-            val info = NsdServiceInfo().apply {
-                serviceName = "$label ${txt["id"].orEmpty().take(6)}"
-                serviceType = SERVICE_TYPE
-                setPort(port)
-                // a value over 255 bytes throws: such a record is left out rather than the whole announcement
-                txt.forEach { (k, v) -> runCatching { setAttribute(k, v) } }
+            override fun onServiceRegistered(info: NsdServiceInfo) {
+                synchronized(this@NsdPeerDirectory) { if (g == generation) failures = 0 }
+                Log.i(TAG, "mdns: announced as \"${info.serviceName}\" on port $p" + if (minimal) " with the short TXT set" else "")
             }
-            nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+            override fun onRegistrationFailed(info: NsdServiceInfo, errorCode: Int) {
+                Log.w(TAG, "mdns: announcing failed with error $errorCode (${errorName(errorCode)})" + if (minimal) " with the short TXT set" else "")
+                failed(g, minimal, this)
+            }
+            override fun onServiceUnregistered(info: NsdServiceInfo) = Unit
+            override fun onUnregistrationFailed(info: NsdServiceInfo, errorCode: Int) {
+                Log.w(TAG, "mdns: taking the announcement down failed with error $errorCode")
+            }
+        }
+        try {
+            val info = serviceInfo(records, p) { k, e -> Log.w(TAG, "mdns: left the TXT record \"$k\" out: ${e.message}") }
             registration = listener
+            n.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+        } catch (e: Exception) {
+            Log.w(TAG, "mdns: couldn't announce on port $p" + (if (minimal) " with the short TXT set" else ""), e)
+            failed(g, minimal, listener)
         }
     }
 
+    /** One attempt failed: the short TXT set next, or the next round after a wait. */
+    private fun failed(g: Int, minimal: Boolean, listener: NsdManager.RegistrationListener) {
+        synchronized(this) {
+            if (g != generation || closed) return
+            if (registration === listener) registration = null
+            if (!minimal) {
+                main.post { register(minimal = true) }
+                return
+            }
+            val wait = retryDelay(failures)
+            failures++
+            Log.i(TAG, "mdns: trying to announce again in ${wait / 1000} s")
+            main.postDelayed(retry, wait)
+        }
+    }
+
+    private val retry = Runnable { register(minimal = false) }
+
     @Synchronized
     private fun unregister() {
+        generation++
+        main.removeCallbacks(retry)
         registration?.let { l -> runCatching { nsd?.unregisterService(l) } }
         registration = null
     }
 
     override fun update(txt: Map<String, String>) {
+        synchronized(this) {
+            this.txt = txt
+            failures = 0
+        }
         unregister()
-        register(txt)
+        register(minimal = false)
+    }
+
+    // --- the network changing ----------------------------------------------------------------
+
+    /** Announces again once a Wi-Fi or Ethernet network comes or goes, or its addresses change. */
+    private fun watchNetworks() {
+        val cm = runCatching { app.getSystemService(ConnectivityManager::class.java) }.getOrNull() ?: return
+        synchronized(this) { lastAddresses = currentAddresses(cm) }
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onLinkPropertiesChanged(network: Network, lp: LinkProperties) {
+                val addrs = lp.linkAddresses.map { it.address.hostAddress.orEmpty() }.toSet()
+                synchronized(this@NsdPeerDirectory) { networks[network] = addrs }
+                changed()
+            }
+            override fun onLost(network: Network) {
+                synchronized(this@NsdPeerDirectory) { networks.remove(network) }
+                changed()
+            }
+        }
+        val req = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+            .build()
+        runCatching { cm.registerNetworkCallback(req, cb) }.onSuccess { netCallback = cb }
+    }
+
+    private fun currentAddresses(cm: ConnectivityManager): Set<String> = runCatching {
+        @Suppress("DEPRECATION")
+        cm.allNetworks.filter { net ->
+            val nc = cm.getNetworkCapabilities(net) ?: return@filter false
+            nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        }.flatMap { net -> cm.getLinkProperties(net)?.linkAddresses.orEmpty().map { it.address.hostAddress.orEmpty() } }.toSet()
+    }.getOrDefault(emptySet())
+
+    private fun changed() {
+        synchronized(this) {
+            val now = networks.values.flatten().toSet()
+            if (closed || now == lastAddresses) return
+            lastAddresses = now
+            if (now.isEmpty()) return   // off the Wi-Fi: announce when the next one comes
+        }
+        // a switch is often lost, then available: wait for it to settle
+        main.removeCallbacks(reannounce)
+        main.postDelayed(reannounce, SETTLE_MS)
+    }
+
+    private val reannounce = Runnable {
+        if (closed) return@Runnable
+        Log.i(TAG, "mdns: the network changed, announcing again")
+        synchronized(this) { failures = 0 }
+        unregister()
+        register(minimal = false)
     }
 
     override fun peers(): List<Seen> = seen
 
     override fun close() {
+        synchronized(this) { closed = true }
+        main.removeCallbacks(reannounce)
+        netCallback?.let { cb -> runCatching { app.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) } }
+        netCallback = null
         browsing?.stop()
         browsing = null
         unregister()
@@ -84,7 +202,57 @@ class NsdPeerDirectory(context: Context) : PeerDirectory {
 
     companion object {
         const val SERVICE_TYPE = "_droplet-peer._tcp"
+        private const val TAG = "droplet-mesh"
+        private const val SETTLE_MS = 1_500L
+        /** Waits between failed rounds: 2 s, 5 s, 15 s, then every minute. */
+        val RETRY_MS = listOf(2_000L, 5_000L, 15_000L, 60_000L)
+        /** The TXT records a peer needs to be found and listed ([parse]): tried when the full set won't announce. */
+        val MINIMAL_KEYS = listOf("id", "fp", "v", "name", "os")
         private val OSES = setOf("android", "windows", "linux")
+
+        fun retryDelay(failures: Int): Long = RETRY_MS[failures.coerceIn(0, RETRY_MS.size - 1)]
+
+        /** The short TXT set: only [MINIMAL_KEYS], in that order. */
+        fun minimalTxt(txt: Map<String, String>): Map<String, String> {
+            val out = LinkedHashMap<String, String>()
+            for (k in MINIMAL_KEYS) txt[k]?.let { out[k] = it }
+            return out
+        }
+
+        /** "<name> <first 6 of the id>", with only letters, digits, spaces and dashes. */
+        fun serviceName(txt: Map<String, String>): String {
+            val label = (txt["name"] ?: "droplet").replace(Regex("[^\\w\\- ]"), "").take(40).trim().ifEmpty { "droplet" }
+            return "$label ${txt["id"].orEmpty().take(6)}".trim()
+        }
+
+        /**
+         * What NsdManager announces. Built without `apply`: in there `port`
+         * is NsdServiceInfo's own (0), which is how the port went missing
+         * before and NsdManager threw "Invalid port number". A record it
+         * won't take (too long) is left out ([skipped]) rather than the whole
+         * announcement.
+         */
+        fun serviceInfo(txt: Map<String, String>, port: Int, skipped: (String, IllegalArgumentException) -> Unit = { _, _ -> }): NsdServiceInfo {
+            val info = NsdServiceInfo()
+            info.serviceName = serviceName(txt)
+            info.serviceType = SERVICE_TYPE
+            info.port = port
+            for ((k, v) in txt) {
+                try {
+                    info.setAttribute(k, v)
+                } catch (e: IllegalArgumentException) {
+                    skipped(k, e)
+                }
+            }
+            return info
+        }
+
+        private fun errorName(code: Int): String = when (code) {
+            NsdManager.FAILURE_INTERNAL_ERROR -> "internal error"
+            NsdManager.FAILURE_ALREADY_ACTIVE -> "already active"
+            NsdManager.FAILURE_MAX_LIMIT -> "too many requests"
+            else -> "unknown"
+        }
 
         /** TXT records → a peer, or null if it isn't a usable one. */
         fun parse(host: String?, port: Int, attrs: Map<String, ByteArray?>): Seen? {
