@@ -4,14 +4,14 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
+    android:background="@drawable/bg_screen"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="@color/bg"
+        android:background="@android:color/transparent"
         app:navigationContentDescription="Back"
         app:navigationIcon="@drawable/ic_back"
         app:titleTextColor="@color/text" />

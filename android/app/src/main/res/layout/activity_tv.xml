@@ -7,7 +7,7 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/r_bg"
+    android:background="@drawable/bg_screen"
     android:orientation="vertical">
 
     <!-- header: back, which TV and its state, power -->
@@ -49,7 +49,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="@color/r_text"
+                    android:textColor="@color/text"
                     android:textSize="19sp"
                     android:textStyle="bold" />
 
@@ -60,7 +60,7 @@
                     android:contentDescription="@null"
                     android:rotation="90"
                     android:src="@drawable/ic_chevron"
-                    app:tint="@color/r_dim" />
+                    app:tint="@color/dim" />
             </LinearLayout>
 
             <LinearLayout
@@ -82,7 +82,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="@color/r_dim"
+                    android:textColor="@color/dim"
                     android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
@@ -113,7 +113,7 @@
             android:layout_height="18dp"
             android:contentDescription="@null"
             android:src="@drawable/tv_ic_vol"
-            app:tint="@color/r_dim" />
+            app:tint="@color/dim" />
 
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/volume"
@@ -121,8 +121,8 @@
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="10dp"
             android:layout_weight="1"
-            app:indicatorColor="@color/r_accent"
-            app:trackColor="@color/r_line"
+            app:indicatorColor="@color/primary"
+            app:trackColor="@color/line"
             app:trackCornerRadius="3dp"
             app:trackThickness="5dp" />
 
@@ -132,7 +132,7 @@
             android:layout_height="wrap_content"
             android:minWidth="24dp"
             android:gravity="end"
-            android:textColor="@color/r_dim"
+            android:textColor="@color/dim"
             android:textSize="13sp" />
     </LinearLayout>
 
@@ -154,7 +154,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:textColor="@color/r_text"
+            android:textColor="@color/text"
             android:textSize="14sp" />
 
         <com.google.android.material.button.MaterialButton
@@ -335,8 +335,8 @@
                         android:inputType="text"
                         android:maxLength="500"
                         android:paddingHorizontal="14dp"
-                        android:textColor="@color/r_text"
-                        android:textColorHint="@color/r_dim"
+                        android:textColor="@color/text"
+                        android:textColorHint="@color/dim"
                         android:textSize="16sp" />
 
                     <com.google.android.material.button.MaterialButton
@@ -408,8 +408,8 @@
                         android:inputType="textUri"
                         android:maxLength="2048"
                         android:paddingHorizontal="14dp"
-                        android:textColor="@color/r_text"
-                        android:textColorHint="@color/r_dim"
+                        android:textColor="@color/text"
+                        android:textColorHint="@color/dim"
                         android:textSize="15sp" />
 
                     <com.google.android.material.button.MaterialButton
@@ -463,7 +463,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/tv_haptics"
-                    android:textColor="@color/r_text"
+                    android:textColor="@color/text"
                     android:textSize="16sp" />
 
                 <TextView
@@ -489,7 +489,7 @@
                     android:layout_marginTop="14dp"
                     android:text="@string/tv_use_bluetooth"
                     app:icon="@drawable/ic_bluetooth"
-                    app:iconTint="@color/r_text" />
+                    app:iconTint="@color/text" />
 
                 <TextView
                     style="@style/Droplet.Teal.Body"
@@ -515,7 +515,7 @@
                     android:layout_gravity="center_horizontal"
                     android:layout_marginTop="6dp"
                     android:text="@string/tv_forget"
-                    android:textColor="@color/r_coral" />
+                    android:textColor="@color/coral" />
             </LinearLayout>
             </LinearLayout>
         </LinearLayout>

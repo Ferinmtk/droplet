@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a filled pebble (the send and + buttons): purple, with a white icon on it -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33FFFFFF">
+    <item>
+        <drawable class="dev.droplet.app.PebbleDrawable">
+            <solid android:color="@color/primary" />
+        </drawable>
+    </item>
+</ripple>

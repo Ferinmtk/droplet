@@ -9,8 +9,6 @@ import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
-import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -59,7 +57,7 @@ class RemoteActivity : AppCompatActivity() {
     private val clearStatus = Runnable { showStatus(null) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        edgeToEdge()
         super.onCreate(savedInstanceState)
         b = ActivityRemoteBinding.inflate(layoutInflater)
         setContentView(b.root)
@@ -244,7 +242,7 @@ class RemoteActivity : AppCompatActivity() {
             !s.connected -> getString(R.string.remote_offline_short)
             else -> getString(R.string.remote_none)
         }
-        b.target.setTextColor(ContextCompat.getColor(this, if (t != null) R.color.r_text else R.color.r_coral))
+        b.target.setTextColor(ContextCompat.getColor(this, if (t != null) R.color.text else R.color.coral))
         showReady(t != null)
     }
 
@@ -255,7 +253,7 @@ class RemoteActivity : AppCompatActivity() {
         b.liveDot.setBackgroundResource(if (route in setOf("lan", "tailnet", "hub")) R.drawable.r_dot_on else if (up) R.drawable.r_dot else R.drawable.r_dot_bad)
         b.live.text = Mesh.describeRoute(this, route)
         b.target.text = getString(R.string.remote_mesh_target, meshNames[t] ?: "?")
-        b.target.setTextColor(ContextCompat.getColor(this, R.color.r_text))
+        b.target.setTextColor(ContextCompat.getColor(this, R.color.text))
         showReady(up)
     }
 
@@ -269,7 +267,7 @@ class RemoteActivity : AppCompatActivity() {
         })
         b.live.text = if (connected) getString(R.string.remote_bt_live) else getString(hid.phase.label())
         b.target.text = getString(R.string.remote_bt_target, host.name)
-        b.target.setTextColor(ContextCompat.getColor(this, if (hid.phase in BT_TROUBLE) R.color.r_coral else R.color.r_text))
+        b.target.setTextColor(ContextCompat.getColor(this, if (hid.phase in BT_TROUBLE) R.color.coral else R.color.text))
         showReady(connected)
     }
 
@@ -354,13 +352,13 @@ class RemoteActivity : AppCompatActivity() {
     private fun showTimer() {
         val s = elapsed() / 1000
         b.timer.text = if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%02d:%02d".format(s / 60, s % 60)
-        b.timer.setTextColor(ContextCompat.getColor(this, if (timerRunning) R.color.r_text else R.color.r_dim))
+        b.timer.setTextColor(ContextCompat.getColor(this, if (timerRunning) R.color.text else R.color.dim))
     }
 
     private fun showStatus(text: String?, bad: Boolean = false) {
         main.removeCallbacks(clearStatus)
         b.status.text = text ?: getString(R.string.remote_keys_hint)
-        b.status.setTextColor(ContextCompat.getColor(this, if (text != null && bad) R.color.r_coral else R.color.r_dim))
+        b.status.setTextColor(ContextCompat.getColor(this, if (text != null && bad) R.color.coral else R.color.dim))
         if (text != null) main.postDelayed(clearStatus, 4_000)
     }
 

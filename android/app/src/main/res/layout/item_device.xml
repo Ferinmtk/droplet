@@ -27,7 +27,7 @@
             android:clickable="false"
             android:focusable="false"
             android:visibility="gone"
-            app:buttonTint="@color/r_accent" />
+            app:buttonTint="@color/primary" />
 
         <FrameLayout
             android:layout_width="46dp"
@@ -40,7 +40,7 @@
                 android:layout_height="24dp"
                 android:layout_gravity="center"
                 android:contentDescription="@null"
-                android:tint="@color/r_accent"
+                android:tint="@color/accent"
                 tools:ignore="UseAppTint"
                 tools:src="@drawable/ic_laptop" />
         </FrameLayout>
@@ -65,7 +65,7 @@
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="@color/r_text"
+                    android:textColor="@color/text"
                     android:textSize="18sp"
                     android:textStyle="bold"
                     tools:text="Brian's laptop" />
@@ -78,7 +78,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="@color/r_dim"
+                android:textColor="@color/dim"
                 android:textSize="12sp"
                 android:visibility="gone"
                 tools:text="slim"
@@ -105,7 +105,7 @@
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="@color/r_dim"
+                    android:textColor="@color/dim"
                     android:textSize="13.5sp"
                     tools:text="Connected on Wi-Fi" />
             </LinearLayout>
@@ -121,7 +121,7 @@
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="1dp"
                 android:text="@string/perm_badge_other"
-                android:textColor="@color/r_accent"
+                android:textColor="@color/accent"
                 android:textSize="11.5sp"
                 android:visibility="gone"
                 tools:visibility="visible" />
@@ -137,7 +137,7 @@
             android:gravity="center"
             android:minWidth="64dp"
             android:paddingHorizontal="12dp"
-            android:textColor="@color/r_accent"
+            android:textColor="@color/accent"
             android:textSize="13sp"
             android:textStyle="bold"
             tools:text="@string/perm_act_pause" />
@@ -150,7 +150,7 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/home_more"
             android:src="@drawable/ic_more"
-            android:tint="@color/r_dim"
+            android:tint="@color/dim"
             tools:ignore="UseAppTint" />
     </LinearLayout>
 

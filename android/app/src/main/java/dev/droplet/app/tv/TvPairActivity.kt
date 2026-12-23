@@ -14,14 +14,13 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import dev.droplet.app.Discovery
 import dev.droplet.app.R
 import dev.droplet.app.databinding.ActivityTvPairBinding
+import dev.droplet.app.edgeToEdge
 import dev.droplet.app.padForSystemBars
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +56,7 @@ class TvPairActivity : AppCompatActivity() {
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        edgeToEdge()
         super.onCreate(savedInstanceState)
         b = ActivityTvPairBinding.inflate(layoutInflater)
         setContentView(b.root)
@@ -172,7 +171,7 @@ class TvPairActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER
                 textSize = 30f
                 setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
-                setTextColor(ContextCompat.getColor(this@TvPairActivity, R.color.r_text))
+                setTextColor(ContextCompat.getColor(this@TvPairActivity, R.color.text))
             }
             boxes += t
             b.codeBoxes.addView(t, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
@@ -207,7 +206,7 @@ class TvPairActivity : AppCompatActivity() {
             setOnClickListener { onClick() }
             addView(ImageView(this@TvPairActivity).apply {
                 setImageResource(R.drawable.tv_ic_tv)
-                imageTintList = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(this@TvPairActivity, R.color.r_accent))
+                imageTintList = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(this@TvPairActivity, R.color.accent))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams((26 * px).toInt(), (26 * px).toInt()))
             addView(LinearLayout(this@TvPairActivity).apply {
@@ -216,12 +215,12 @@ class TvPairActivity : AppCompatActivity() {
                     text = name
                     textSize = 17f
                     setTypeface(typeface, android.graphics.Typeface.BOLD)
-                    setTextColor(ContextCompat.getColor(this@TvPairActivity, R.color.r_text))
+                    setTextColor(ContextCompat.getColor(this@TvPairActivity, R.color.text))
                 })
                 addView(TextView(this@TvPairActivity).apply {
                     text = sub
                     textSize = 13f
-                    setTextColor(ContextCompat.getColor(this@TvPairActivity, R.color.r_dim))
+                    setTextColor(ContextCompat.getColor(this@TvPairActivity, R.color.dim))
                 })
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = (14 * px).toInt() })
             addView(ImageView(this@TvPairActivity).apply {

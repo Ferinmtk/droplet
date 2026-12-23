@@ -6,7 +6,7 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/r_bg"
+    android:background="@drawable/bg_screen"
     android:orientation="vertical"
     android:paddingHorizontal="16dp"
     android:paddingBottom="12dp">
@@ -34,7 +34,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/bt_title"
-            android:textColor="@color/r_text"
+            android:textColor="@color/text"
             android:textSize="20sp"
             android:textStyle="bold" />
 
@@ -49,7 +49,7 @@
             android:id="@+id/state_short"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="@color/r_dim"
+            android:textColor="@color/dim"
             android:textSize="13sp" />
     </LinearLayout>
 
@@ -156,7 +156,7 @@
                         android:text="@string/bt_visible"
                         app:icon="@drawable/ic_bluetooth"
                         app:iconGravity="textStart"
-                        app:iconTint="@color/r_accent" />
+                        app:iconTint="@color/accent" />
 
                     <TextView
                         android:id="@+id/visible_state"
@@ -164,7 +164,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:gravity="center"
-                        android:textColor="@color/r_accent"
+                        android:textColor="@color/accent"
                         android:textSize="13sp"
                         android:visibility="gone" />
 
@@ -180,7 +180,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:text="@string/bt_pair_windows_title"
-                        android:textColor="@color/r_text"
+                        android:textColor="@color/text"
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
@@ -195,7 +195,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:text="@string/bt_pair_linux_title"
-                        android:textColor="@color/r_text"
+                        android:textColor="@color/text"
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
@@ -210,7 +210,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:text="@string/bt_pair_tv_title"
-                        android:textColor="@color/r_text"
+                        android:textColor="@color/text"
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
@@ -227,7 +227,7 @@
                         android:background="@drawable/r_banner"
                         android:padding="12dp"
                         android:text="@string/bt_pair_again"
-                        android:textColor="@color/r_text"
+                        android:textColor="@color/text"
                         android:textSize="13sp" />
                 </LinearLayout>
             </LinearLayout>
@@ -276,7 +276,7 @@
                         android:layout_marginTop="2dp"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:textColor="@color/r_text"
+                        android:textColor="@color/text"
                         android:textSize="17sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -287,7 +287,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/bt_disconnect"
-                    android:textColor="@color/r_coral" />
+                    android:textColor="@color/coral" />
             </LinearLayout>
 
             <com.google.android.material.button.MaterialButtonToggleGroup
@@ -350,10 +350,10 @@
                         android:gravity="center"
                         android:lineSpacingExtra="4dp"
                         android:text="@string/bt_pad_hint"
-                        android:textColor="@color/r_dim"
+                        android:textColor="@color/dim"
                         android:textSize="14sp"
                         app:drawableTopCompat="@drawable/ic_touchpad"
-                        app:drawableTint="@color/r_line_2" />
+                        app:drawableTint="@color/border" />
 
                     <TextView
                         android:id="@+id/pad_mode"
@@ -364,7 +364,7 @@
                         android:background="@drawable/r_pill"
                         android:paddingHorizontal="12dp"
                         android:paddingVertical="4dp"
-                        android:textColor="@color/r_accent"
+                        android:textColor="@color/accent"
                         android:textSize="13sp"
                         android:visibility="gone" />
                 </dev.droplet.app.TouchpadView>
@@ -427,8 +427,8 @@
                             android:paddingHorizontal="16dp"
                             android:paddingVertical="12dp"
                             android:saveEnabled="false"
-                            android:textColor="@color/r_text"
-                            android:textColorHint="@color/r_dim"
+                            android:textColor="@color/text"
+                            android:textColorHint="@color/dim"
                             android:textSize="17sp" />
 
                         <!-- the field always holds an invisible marker, so its own hint never shows -->
@@ -440,7 +440,7 @@
                             android:layout_marginStart="17dp"
                             android:labelFor="@id/typing"
                             android:text="@string/bt_type_hint"
-                            android:textColor="@color/r_dim"
+                            android:textColor="@color/dim"
                             android:textSize="17sp" />
                     </FrameLayout>
 
@@ -450,7 +450,7 @@
                         android:layout_marginHorizontal="4dp"
                         android:layout_marginTop="6dp"
                         android:text="@string/bt_type_note"
-                        android:textColor="@color/r_dim"
+                        android:textColor="@color/dim"
                         android:textSize="12sp" />
 
                     <LinearLayout
@@ -526,7 +526,7 @@
                     android:layout_marginHorizontal="4dp"
                     android:layout_marginTop="10dp"
                     android:text="@string/bt_tv_note"
-                    android:textColor="@color/r_dim"
+                    android:textColor="@color/dim"
                     android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>
@@ -538,7 +538,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:gravity="center"
-        android:textColor="@color/r_dim"
+        android:textColor="@color/dim"
         android:textSize="13sp"
         android:visibility="gone" />
 </LinearLayout>

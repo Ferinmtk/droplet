@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- an icon tile for a device that isn't connected -->
+<drawable xmlns:android="http://schemas.android.com/apk/res/android" class="dev.droplet.app.PebbleDrawable">
+    <solid android:color="@color/pebble_off" />
+</drawable>

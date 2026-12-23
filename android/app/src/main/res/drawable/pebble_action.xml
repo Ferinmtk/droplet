@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a device's action on the home screen: a white pebble with a hairline edge -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:top="1dp">
+        <drawable class="dev.droplet.app.PebbleDrawable">
+            <solid android:color="@color/border" />
+        </drawable>
+    </item>
+    <item android:bottom="1dp">
+        <drawable class="dev.droplet.app.PebbleDrawable">
+            <solid android:color="@color/card" />
+        </drawable>
+    </item>
+</layer-list>

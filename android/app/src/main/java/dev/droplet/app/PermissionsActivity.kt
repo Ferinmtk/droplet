@@ -2,7 +2,6 @@ package dev.droplet.app
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -11,8 +10,6 @@ import android.text.style.RelativeSizeSpan
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -37,7 +34,7 @@ class PermissionsActivity : AppCompatActivity() {
     private var drawing = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        edgeToEdge()
         super.onCreate(savedInstanceState)
         fp = intent.getStringExtra(EXTRA_FP) ?: return finish()
         b = ActivityPermissionsBinding.inflate(layoutInflater)
@@ -114,12 +111,12 @@ class PermissionsActivity : AppCompatActivity() {
             tag = cap
         }
         if (divider) box.addView(View(this).apply {
-            setBackgroundColor(ContextCompat.getColor(context, R.color.r_line))
+            setBackgroundColor(ContextCompat.getColor(context, R.color.line))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { bottomMargin = dp(10) })
         val sw = MaterialSwitch(this).apply {
             text = PermsUi.label(context, cap)
             textSize = 16f
-            setTextColor(ContextCompat.getColor(context, R.color.r_text))
+            setTextColor(ContextCompat.getColor(context, R.color.text))
             isChecked = on
             contentDescription = PermsUi.label(context, cap)
             setOnCheckedChangeListener { _, now -> if (!drawing) change(allow = mapOf(cap to now)) }
@@ -128,7 +125,7 @@ class PermissionsActivity : AppCompatActivity() {
         box.addView(TextView(this).apply {
             text = PermsUi.explain(context, cap)
             textSize = 14f
-            setTextColor(ContextCompat.getColor(context, R.color.r_dim))
+            setTextColor(ContextCompat.getColor(context, R.color.dim))
         })
         return box
     }
@@ -137,7 +134,7 @@ class PermissionsActivity : AppCompatActivity() {
         append("\n")
         val start = length
         append(sub)
-        setSpan(ForegroundColorSpan(ContextCompat.getColor(this@PermissionsActivity, R.color.r_dim)), start, length,
+        setSpan(ForegroundColorSpan(ContextCompat.getColor(this@PermissionsActivity, R.color.dim)), start, length,
             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         setSpan(RelativeSizeSpan(0.85f), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }

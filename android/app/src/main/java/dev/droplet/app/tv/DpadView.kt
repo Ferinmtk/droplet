@@ -41,25 +41,26 @@ class DpadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
 
     private fun color(id: Int) = ContextCompat.getColor(context, id)
     private val dp = resources.displayMetrics.density
-    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(R.color.r_card) }
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(R.color.card) }
     private val ringEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 1 * dp; color = color(R.color.r_line_2)
+        style = Paint.Style.STROKE; strokeWidth = 1 * dp; color = color(R.color.border)
     }
-    private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(R.color.r_accent_soft) }
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(R.color.accent_soft) }
     private val arrow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 2.6f * dp; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
-        color = color(R.color.r_text)
+        color = color(R.color.accent_icon)
     }
-    private val okFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(R.color.r_card_2) }
-    private val okPressed = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(R.color.r_accent) }
+    private val okFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(R.color.primary) }
+    private val okPressed = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(R.color.primary_pressed) }
     private val okEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 1.5f * dp; color = color(R.color.r_accent)
+        style = Paint.Style.STROKE; strokeWidth = 1.5f * dp; color = color(R.color.accent)
     }
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.CENTER; textSize = 20 * resources.displayMetrics.scaledDensity; isFakeBoldText = true
-        color = color(R.color.r_text)
+        textAlign = Paint.Align.CENTER; textSize = 20 * resources.displayMetrics.scaledDensity; isFakeBoldText = false
+        color = color(R.color.on_primary)
+        if (!isInEditMode) typeface = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.plus_jakarta_sans_extrabold)
     }
-    private val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 1 * dp; color = color(R.color.r_line) }
+    private val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 1 * dp; color = color(R.color.line) }
     private val oval = RectF()
     private val path = Path()
 
@@ -127,8 +128,7 @@ class DpadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
         // OK
         val ok = pressed == Zone.OK
         canvas.drawCircle(cx, cy, inner, if (ok) okPressed else okFill)
-        canvas.drawCircle(cx, cy, inner, okEdge)
-        label.color = color(if (ok) R.color.r_on_accent else R.color.r_text)
+        label.color = color(R.color.on_primary)
         val bounds = Rect()
         label.getTextBounds("OK", 0, 2, bounds)
         canvas.drawText("OK", cx, cy + bounds.height() / 2f, label)

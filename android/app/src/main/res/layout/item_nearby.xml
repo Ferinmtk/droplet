@@ -23,7 +23,7 @@
             android:layout_height="24dp"
             android:layout_gravity="center"
             android:contentDescription="@null"
-            android:tint="@color/r_accent"
+            android:tint="@color/accent"
             tools:ignore="UseAppTint"
             tools:src="@drawable/ic_laptop" />
     </FrameLayout>
@@ -41,7 +41,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/r_text"
+            android:textColor="@color/text"
             android:textSize="17sp"
             android:textStyle="bold"
             tools:text="office-pc" />
@@ -53,7 +53,7 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/r_dim"
+            android:textColor="@color/dim"
             android:textSize="13sp"
             tools:text="Windows · 192.168.100.31" />
     </LinearLayout>
@@ -67,7 +67,7 @@
         android:paddingHorizontal="14dp"
         android:paddingVertical="6dp"
         android:text="@string/pair_verb"
-        android:textColor="@color/r_accent"
+        android:textColor="@color/accent"
         android:textSize="14sp"
         android:textStyle="bold" />
 </LinearLayout>

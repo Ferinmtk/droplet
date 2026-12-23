@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-    <solid android:color="@color/r_accent_soft" />
-</shape>
+<drawable xmlns:android="http://schemas.android.com/apk/res/android" class="dev.droplet.app.PebbleDrawable">
+    <solid android:color="@color/pebble" />
+</drawable>

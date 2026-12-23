@@ -7,7 +7,7 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/r_bg"
+    android:background="@drawable/bg_screen"
     android:orientation="vertical"
     android:paddingHorizontal="16dp">
 
@@ -31,7 +31,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/tv_pair_title"
-            android:textColor="@color/r_text"
+            android:textColor="@color/text"
             android:textSize="20sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -80,7 +80,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:indeterminate="true"
-                        app:indicatorColor="@color/r_accent"
+                        app:indicatorColor="@color/primary"
                         app:indicatorSize="18dp"
                         app:trackThickness="2dp" />
 
@@ -89,7 +89,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
                         android:text="@string/tv_find_searching"
-                        android:textColor="@color/r_dim"
+                        android:textColor="@color/dim"
                         android:textSize="14sp" />
                 </LinearLayout>
 
@@ -137,8 +137,8 @@
                         android:inputType="text"
                         android:maxLength="64"
                         android:paddingHorizontal="14dp"
-                        android:textColor="@color/r_text"
-                        android:textColorHint="@color/r_dim"
+                        android:textColor="@color/text"
+                        android:textColorHint="@color/dim"
                         android:textSize="16sp" />
 
                     <com.google.android.material.button.MaterialButton
@@ -155,7 +155,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:textColor="@color/r_coral"
+                    android:textColor="@color/coral"
                     android:textSize="14sp"
                     android:visibility="gone" />
             </LinearLayout>
@@ -174,7 +174,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:indeterminate="true"
-                    app:indicatorColor="@color/r_accent" />
+                    app:indicatorColor="@color/primary" />
 
                 <TextView
                     android:id="@+id/busy_text"
@@ -242,7 +242,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:textColor="@color/r_coral"
+                    android:textColor="@color/coral"
                     android:textSize="14sp"
                     android:visibility="gone" />
 
