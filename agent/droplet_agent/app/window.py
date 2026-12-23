@@ -17,16 +17,17 @@ from .messages import MessagesPage
 from .pair import PairPage
 from .received import ReceivedPage
 from .settings import SettingsPage
-from .widgets import app_icon, button, font, hbox, icon, icon_label, label, primary, title, vbox
+from .widgets import (Backdrop, Logo, Pebble, app_icon, button, glyph, hbox, heading_font, label, primary, title,
+                      vbox)
 
 POLL_MS = 2500       # status, while the window is open and the agent runs
 RETRY_MS = 5000      # and while it doesn't
 
-PAGES = [("devices", "Devices", ("smartphone", "computer")),
-         ("pair", "Pair a device", ("list-add", "network-connect")),
-         ("messages", "Messages", ("mail-message", "dialog-messages", "mail-unread")),
-         ("received", "Received", ("folder-download", "download")),
-         ("settings", "Settings", ("configure", "preferences-system", "settings-configure"))]
+PAGES = [("devices", "Devices", "devices"),
+         ("pair", "Pair a device", "plus"),
+         ("messages", "Messages", "message"),
+         ("received", "Received", "download"),
+         ("settings", "Settings", "settings")]
 
 
 class Banner(QFrame):
@@ -41,14 +42,14 @@ class Banner(QFrame):
         head = label(f"{name} wants to pair" + (f" ({what})" if what else ""), size=1.5, bold=True, wrap=True)
         code = label(model.spaced_code(str(r.get("code") or "?")))
         code.setObjectName("code")
-        code.setFont(font(9, bold=True))
+        code.setFont(heading_font(30))
         hint = label(f"Accept only if {name} shows the same code.", muted=True, wrap=True)
         accept = primary("Accept")
         decline = button("Decline")
         accept.clicked.connect(lambda: win.answer(r, True))
         decline.clicked.connect(lambda: win.answer(r, False))
-        lay = hbox(icon_label(icon("dialog-question", "network-connect"), 32), vbox(head, hint, spacing=2),
-                   code, 16, decline, accept, spacing=10, margins=(14, 10, 14, 10))
+        lay = hbox(Pebble("link", 44), vbox(head, hint, spacing=2),
+                   code, 16, decline, accept, spacing=12, margins=(16, 12, 16, 12))
         lay.setStretch(1, 1)    # the words take the room; they wrap only when there isn't enough
         self.setLayout(lay)
 
@@ -57,19 +58,19 @@ class NotRunning(QWidget):
     def __init__(self, win):
         super().__init__()
         self.win = win
-        pic = icon_label(app_icon(), 64)
-        pic.setEnabled(False)
-        head = title("The droplet agent isn't running")
+        pic = Logo(64)
+        head = title("The droplet agent isn't running", 28)
         head.setAlignment(Qt.AlignmentFlag.AlignCenter)
         text = label("Droplet needs it to reach your devices. It normally starts with your desktop.",
                      muted=True, wrap=True)
         text.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        text.setMinimumWidth(380)
         text.setMaximumWidth(440)
         self.why = label(wrap=True, selectable=True)
         self.why.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.why.setMaximumWidth(440)
         self.why.hide()
-        self.start = primary("Start it")
+        self.start = primary("Start it", "play")
         retry = button("Try again")
         self.start.clicked.connect(self.start_agent)
         retry.clicked.connect(win.refresh)
@@ -126,21 +127,25 @@ class Window(QMainWindow):
         # sidebar
         side = QFrame()
         side.setObjectName("sidebar")
-        side.setFixedWidth(204)
+        side.setFixedWidth(220)
         self.me = label(muted=True)
         self.nav = QListWidget()
         self.nav.setObjectName("nav")
-        self.nav.setIconSize(QSize(20, 20))
-        for key, text, icons in PAGES:
-            it = QListWidgetItem(icon(*icons), text)
+        self.nav.setIconSize(QSize(19, 19))
+        self.nav.setCursor(Qt.CursorShape.PointingHandCursor)
+        for key, text, name in PAGES:
+            it = QListWidgetItem(glyph(name, "text3", selected_role="text"), text)
             it.setData(Qt.ItemDataRole.UserRole, key)
-            it.setSizeHint(QSize(0, 38))
+            it.setSizeHint(QSize(0, 46))
             self.nav.addItem(it)
         self.nav.currentRowChanged.connect(self._nav)
         self.summary = label(muted=True, wrap=True)
-        brand = label(APP_NAME, size=4, bold=True)
-        side.setLayout(vbox(hbox(icon_label(app_icon(), 32), vbox(brand, self.me, spacing=0), None, spacing=10),
-                            14, self.nav, self.summary, spacing=6, margins=(14, 18, 14, 14)))
+        brand = label("droplet")
+        brand.setObjectName("brand")
+        brand.setFont(heading_font(22))
+        side.setLayout(vbox(hbox(Logo(32), brand, None, spacing=10, margins=(10, 0, 0, 0)),
+                            vbox(self.me, spacing=0, margins=(12, 0, 0, 0)), 14, self.nav,
+                            vbox(self.summary, margins=(12, 0, 0, 0)), spacing=4, margins=(12, 22, 12, 16)))
 
         # pages
         self.pages = {"devices": DevicesPage(self), "pair": PairPage(self), "messages": MessagesPage(self),
@@ -151,20 +156,21 @@ class Window(QMainWindow):
             self.stack.addWidget(self.pages[key])
         self.banners = QVBoxLayout()
         self.banners.setSpacing(8)
-        self.banners.setContentsMargins(24, 0, 24, 0)
+        self.banners.setContentsMargins(36, 0, 36, 0)
         # Pause everything is on: said on every page, with the way back
         self.paused_banner = QFrame()
         self.paused_banner.setObjectName("banner")
-        resume = primary("Resume everything")
+        self.paused_banner.setProperty("tone", "paused")
+        resume = button("Resume everything", ("media-playback-start",))
         resume.clicked.connect(lambda: self.pause_everything(False))
         self.paused_banner.setLayout(hbox(
-            icon_label(icon("media-playback-pause"), 28),
+            Pebble("pause", 44, "paused"),
             vbox(label("Everything is paused", size=1.5, bold=True),
                  label("Nothing is shared with any device, either way, until you resume.", muted=True, wrap=True),
-                 spacing=2), None, resume, spacing=10, margins=(14, 10, 14, 10)))
+                 spacing=2), None, resume, spacing=12, margins=(16, 12, 16, 12)))
         self.paused_banner.hide()
         pb = QVBoxLayout()
-        pb.setContentsMargins(24, 0, 24, 0)
+        pb.setContentsMargins(36, 0, 36, 0)
         pb.addWidget(self.paused_banner)
         right = QWidget()
         right.setLayout(vbox(14, pb, self.banners, self.stack, spacing=4))
@@ -172,10 +178,12 @@ class Window(QMainWindow):
         main.setLayout(hbox(side, right, spacing=0))
 
         self.not_running = NotRunning(self)
+        self.backdrop = Backdrop()
         self.outer = QStackedWidget()
         self.outer.addWidget(main)
         self.outer.addWidget(self.not_running)
-        self.setCentralWidget(self.outer)
+        self.backdrop.setLayout(vbox(self.outer, spacing=0))
+        self.setCentralWidget(self.backdrop)
         self.statusBar().setSizeGripEnabled(False)
 
         self.timer = QTimer(self)

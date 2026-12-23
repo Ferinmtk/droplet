@@ -53,8 +53,10 @@ packages = ["droplet_agent", "droplet_agent.app", "droplet_agent.inject", "dropl
 
 [tool.setuptools.package-data]
 # the tray icon's pixels, made by tools/make_tray_icon.py, and the 512 px drop for Droplet.app
-# on a Mac (static/icon-512.png); agent_dist.py ships them too
+# on a Mac (static/icon-512.png); agent_dist.py ships them too. The window's fonts (Bricolage
+# Grotesque and Plus Jakarta Sans, SIL Open Font License) with their licences.
 droplet_agent = ["tray_icon.bin", "app_icon.png"]
+"droplet_agent.app" = ["fonts/*.ttf", "fonts/OFL-*.txt"]
 
 [tool.setuptools.dynamic]
 version = { attr = "droplet_agent.__version__" }

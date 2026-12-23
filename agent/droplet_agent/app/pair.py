@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QLineEdit, QScrollArea, QSizePolicy, QStackedWidge
 
 from . import model
 from .perms import RelationChoice
-from .widgets import Card, button, device_icon, font, hbox, icon_label, label, primary, title, vbox
+from .widgets import Card, Pebble, button, device_glyph, hbox, heading_font, label, primary, title, vbox
 
 IPHONE_HOW = ("On the iPhone, open droplet.noxeratech.com/app in Safari, add it to the Home Screen, "
               "then scan this code.")
@@ -23,9 +23,9 @@ class NearbyRow(Card):
         bits = [model.os_label(n.get("os")), ", ".join(n.get("addresses") or [])]
         go = primary("Pair")
         go.clicked.connect(lambda: page.start(str(n.get("fp") or n.get("name")), n.get("name")))
-        self.setLayout(hbox(icon_label(device_icon(n.get("os"), model.is_phone(n.get("os"))), 32),
+        self.setLayout(hbox(Pebble(device_glyph(n.get("os"), model.is_phone(n.get("os"))), 44),
                             vbox(name, label(" · ".join(b for b in bits if b), muted=True), spacing=2),
-                            None, go, spacing=12, margins=(14, 10, 12, 10)))
+                            None, go, spacing=14, margins=(16, 12, 16, 12)))
 
 
 class QrView(QWidget):
@@ -81,23 +81,25 @@ class PairPage(QWidget):
         self.address = QLineEdit()
         self.address.setPlaceholderText("192.168.1.20, or t15.local:1740")
         self.address.returnPressed.connect(lambda: self.start(self.address.text()))
-        by_address = button("Pair")
+        by_address = button("Pair", ("link",))
         by_address.clicked.connect(lambda: self.start(self.address.text()))
         body = QWidget()
         body.setObjectName("scrollbody")
         # an iPhone first: it has no droplet app to find this computer with, only the code
-        self.iphone = primary("Pair an iPhone")
+        self.iphone = primary("Pair an iPhone", "qr")
         self.iphone.clicked.connect(self.show_qr)
         self.iphone.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         iphone_card = Card()
         iphone_card.setLayout(hbox(
-            icon_label(device_icon("ios", True), 32),
+            Pebble("phone", 44),
             vbox(label("Pair an iPhone", size=1.5, bold=True),
                  label("Shows a code to scan with droplet on the iPhone.", muted=True, wrap=True), spacing=2),
-            self.iphone, spacing=12, margins=(14, 12, 12, 12)))
+            self.iphone, spacing=14, margins=(16, 14, 16, 14)))
         body.setLayout(vbox(
             iphone_card, 14,
-            label("On this network", size=1.5, bold=True), self.rows, self.none_nearby, 14,
+            title("Who's nearby?", 22),
+            label("Devices with droplet open on this Wi-Fi show up here.", muted=True, wrap=True),
+            self.rows, self.none_nearby, 14,
             label("Or by address (an IP or name, with :port if it isn't 1739)", size=1.5, bold=True),
             hbox(self.address, by_address), 14,
             label("Open droplet on the other device, on the same network, and keep it open while you pair. "
@@ -113,11 +115,11 @@ class PairPage(QWidget):
 
         # 2. the code, and what happens next
         flow = QWidget()
-        self.headline = title("")
+        self.headline = title("", 28)
         self.headline.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.code = label()
         self.code.setObjectName("code")
-        self.code.setFont(font(26, bold=True))
+        self.code.setFont(heading_font(56))
         self.code.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.detail = label(wrap=True)
         self.detail.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -173,7 +175,7 @@ class PairPage(QWidget):
         self.stack.addWidget(pick)
         self.stack.addWidget(flow)
         self.stack.addWidget(qr_page)
-        self.setLayout(vbox(title("Pair a device"), self.stack, spacing=12, margins=(24, 20, 24, 16)))
+        self.setLayout(vbox(title("Pair a device"), self.stack, spacing=14, margins=(36, 26, 36, 16)))
 
         self.timer = QTimer(self)
         self.timer.setInterval(1500)

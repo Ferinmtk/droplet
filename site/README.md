@@ -9,6 +9,8 @@ from elsewhere is its font (Plus Jakarta Sans, from Google Fonts).
 your computers over WebRTC, with no server. It's served from here once, then kept by its
 service worker. See `docs/iphone.md`. The landing page's iPhone tab links to it.
 `app/vendor/jsQR.js` is jsQR 1.4.0 (Apache-2.0), unmodified.
+`app/fonts/` holds Bricolage Grotesque and Plus Jakarta Sans (SIL Open Font License, see
+`app/fonts/OFL.txt`), bundled so the app never fetches a font from Google.
 
 ## Deploying it (once)
 

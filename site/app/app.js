@@ -42,6 +42,15 @@ function size(n) {
   return `${(n / 1024 ** 3).toFixed(2)} GB`;
 }
 
+// a pebble: the rounded tile an icon sits on (svg is one of the icons below, as markup)
+function pebble(cls, svg) {
+  const p = el("span", { className: "peb " + cls, ariaHidden: "true" });
+  p.innerHTML = svg;
+  return p;
+}
+const DEVICE_ICON = '<svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="13" height="10" rx="1.5"/><path d="M6 19h5M9 15v4"/><rect x="16" y="9" width="5.5" height="10" rx="1.3"/></svg>';
+const FILE_ICON = '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
+
 const when = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 // what this iPhone calls a computer: its nickname here (never sent), else its own name
@@ -241,9 +250,11 @@ async function renderDevices() {
     const fresh = clips.filter((c) => c.fp === p.fp && c.fresh).length;
     const r = remoteOf(p.fp);
     const pausedHere = !!p.paused, pausedThere = !!(on && r && r.paused);
+    const state = pausedHere || pausedThere ? " paused" : on ? " on" : "";
     const b = el("button", { className: "device" },
-      el("i", { className: "dot" + (pausedHere || pausedThere ? " paused" : on ? " on" : "") }),
-      el("div", {}, el("b", { textContent: shown(p) }), el("span", { textContent: stateText(p.fp) })),
+      pebble(on ? "" : "off", DEVICE_ICON),
+      el("div", {}, el("b", { textContent: shown(p) }),
+        el("span", { className: "line" + state }, el("i", { className: "dot" + state }), stateText(p.fp))),
       pausedHere ? el("em", { className: "badge paused", textContent: "Paused" })
         : fresh ? el("em", { className: "badge", textContent: "New clipboard", title: `${fresh} new` }) : null);
     b.onclick = () => openPeer(p);
@@ -265,6 +276,7 @@ async function renderDevices() {
     return card;
   }));
   $("empty").hidden = list.length > 0;
+  $("pair-start-label").textContent = list.length ? "Pair a device" : "Pair your first device";
 }
 
 // --- the clipboard ---
@@ -387,6 +399,7 @@ async function startPairView() {
   $("pair-link").value = "";
   $("my-name").value = myName;
   $("scan-status").textContent = "Point the camera at the QR code on the other device.";
+  $("camera").classList.add("searching");   // ripples only while it looks for a code
   show("pair");
   if (scanning) scanning.stop();
   scanning = scan($("video"));
@@ -395,6 +408,7 @@ async function startPairView() {
     const why = e.name === "NotAllowedError" ? "droplet isn't allowed to use the camera (Settings → Safari → Camera)."
       : e.name === "NotFoundError" ? "There's no camera here." : "The camera isn't available.";
     $("scan-status").textContent = `${why} Paste the pairing link instead.`;
+    $("camera").classList.remove("searching");
   });
 }
 
@@ -414,6 +428,7 @@ async function pairWith(text) {
   $("pair-scan").hidden = true;
   $("pair-code-step").hidden = false;
   $("pair-code").textContent = "";
+  $("pair-code-step").classList.add("searching");
   $("pair-with").textContent = `Connecting to ${qr.name}…`;
   $("pair-detail").textContent = "";
   $("pair-match").hidden = true;
@@ -428,7 +443,10 @@ async function pairWith(text) {
     await s.open();
     const code = await s.pair(qr.token);
     $("pair-with").textContent = `Pairing with ${s.hello.name || qr.name}`;
-    $("pair-code").textContent = code;
+    $("pair-code-step").classList.remove("searching");
+    // one pebble per digit, popping in one after another
+    $("pair-code").replaceChildren(...[...String(code)].map((d, i) => el("span", { textContent: d, style: `--i:${i}` })));
+    $("pair-code").setAttribute("aria-label", String(code));
     $("pair-detail").textContent = "Check the other device shows the same four digits, and accept it there.";
     $("pair-match").hidden = false;
     const answer = s.answer();
@@ -508,7 +526,11 @@ async function renderMessages() {
     // a link (sent as one, or a message that's only a link): Open, in a new tab, on a tap
     const open = url && m.body.trim() === url ? el("a", { className: "open-link", href: url, target: "_blank", rel: "noopener noreferrer", textContent: "Open" }) : null;
     return el("li", { className: m.dir + (m.state === "failed" ? " failed" : "") + (open ? " link" : "") },
-      open ? el("span", { className: "body", textContent: m.body }) : m.body, open, el("small", { textContent: m.state === "failed" ? `Not sent: ${m.error || "not connected"}` : when(m.ts) }));
+      open ? el("span", { className: "body", textContent: m.body }) : m.body, open, el("small", {
+        textContent: m.state === "failed" ? `Not sent: ${m.error || "not connected"}` : m.dir === "out" ? `${when(m.ts)} · Dropped in ✓` : when(m.ts),
+        // "Dropped in" pops in once, just after sending: not again on each redraw
+        className: m.dir === "out" && m.state !== "failed" && Date.now() / 1000 - m.ts < 4 ? "pop" : "",
+      }));
   }));
   const sc = $("peer-scroll");
   sc.scrollTop = sc.scrollHeight;
@@ -519,9 +541,9 @@ async function renderReceived() {
   const list = await db.files.forPeer(current.fp);
   $("received-title").hidden = list.length === 0;
   $("received").replaceChildren(...list.map((f) => {
-    const save = el("button", { className: "btn", textContent: "Save" });
+    const save = el("button", { className: "chip", textContent: "Save" });
     save.onclick = () => saveFile(f);
-    const li = el("li", {}, el("div", {}, el("b", { textContent: f.name }), el("span", { textContent: `${size(f.size)} · ${when(f.ts)}` })), save);
+    const li = el("li", {}, pebble("file", FILE_ICON), el("div", {}, el("b", { textContent: f.name }), el("span", { textContent: `${size(f.size)} · ${when(f.ts)}` })), save);
     li.dataset.id = f.id;
     return li;
   }));
@@ -549,7 +571,10 @@ function transferRow(key, label, done, total, ended, cancel) {
   let row = document.getElementById(`t-${key}`);
   if (!row) {
     const x = el("button", { className: "chip cancel", textContent: "Cancel" });
-    row = el("div", { className: "transfer", id: `t-${key}` }, el("div", {}, el("b"), el("span"), el("progress", { max: 1 })), x);
+    // the file's pebble fills with water as it goes
+    const peb = pebble("file water", FILE_ICON);
+    peb.prepend(el("i", { className: "fill" }));
+    row = el("div", { className: "transfer", id: `t-${key}` }, peb, el("div", {}, el("b"), el("span"), el("progress", { max: 1 })), x);
     $("transfers").append(row);
   }
   const now = performance.now();
@@ -577,6 +602,9 @@ function transferRow(key, label, done, total, ended, cancel) {
   bar.max = total || 1;
   bar.value = total ? done : 1;
   bar.hidden = !!ended;
+  const level = ended ? (total && done >= total ? 1 : 0) : total ? done / total : 0;
+  row.querySelector(".fill").style.transform = `translateY(${(100 - level * 100).toFixed(1)}%)`;
+  row.classList.toggle("moving", !ended && done < total);
   return row;
 }
 
@@ -691,7 +719,7 @@ async function sendFiles(list) {
     transferRow(key, `↑ ${file.name}`, 0, file.size, null, stop);
     try {
       await s.sendFile(file, (n) => transferRow(key, `↑ ${file.name}`, n, file.size, null, stop), (got) => { id = got; });
-      const row = transferRow(key, `↑ ${file.name}`, file.size, file.size, `Sent · ${size(file.size)}`);
+      const row = transferRow(key, `↑ ${file.name}`, file.size, file.size, `Dropped in ✓ · ${size(file.size)}`);
       row.classList.add("done");
     } catch (e) {
       transferRow(key, `↑ ${file.name}`, 0, file.size, e.cancelled ? e.message : `Not sent: ${e.message}`);

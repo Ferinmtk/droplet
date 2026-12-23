@@ -435,3 +435,29 @@ def test_the_pair_page_has_the_agent_ask_the_gateway(win, demo):
     win.go("pair")
     win.refresh()
     assert [c for c in demo.calls if c.get("cmd") == "status"][-1].get("scan") is True
+
+
+def test_the_look_has_its_fonts_and_follows_dark(qapp, monkeypatch):
+    from PySide6.QtGui import QFontDatabase
+    from droplet_agent.app import widgets
+    assert widgets.load_fonts()
+    assert {"Bricolage Grotesque", "Plus Jakarta Sans"} <= set(QFontDatabase.families())
+    assert qapp.font().family() == "Plus Jakarta Sans"
+    monkeypatch.setenv("DROPLET_THEME", "dark")
+    appmain.follow_scheme(qapp)
+    assert widgets.is_dark() and widgets.theme()["bg"] == "#000000"
+    monkeypatch.setenv("DROPLET_THEME", "light")
+    appmain.follow_scheme(qapp)
+    assert not widgets.is_dark() and widgets.theme()["primary"] == "#7C3AED"
+
+
+def test_a_pebble_fills_with_a_file_on_its_way(win, demo, qapp):
+    demo.transfers = DemoAgent(transfers=True).transfers
+    win.show()
+    win.refresh()
+    qapp.processEvents()
+    card = win.pages["devices"].cards[PHONE_FP]
+    assert card.icon.level is not None and 0 < card.icon.level < 1
+    demo.transfers = []
+    win.pages["devices"].set_transfers([])
+    assert card.icon.level is None and not card.icon.wave.isActive()

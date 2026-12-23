@@ -69,13 +69,15 @@ def _requires_python() -> str:
 
 
 PACKAGE_DATA = ("tray_icon.bin", "app_icon.png")  # matches [tool.setuptools.package-data] in agent/pyproject.toml
+FONTS = PACKAGE / "app" / "fonts"                   # the window's fonts and their licences, likewise
 
 
 def package_files() -> list[tuple[str, Path]]:
     """(path inside the package, file on disk) for every module and data file.
     Symlinks (mediactl.py) are followed."""
     out = []
-    for p in sorted([*PACKAGE.rglob("*.py"), *(PACKAGE / n for n in PACKAGE_DATA)]):
+    fonts = [*FONTS.glob("*.ttf"), *FONTS.glob("OFL-*.txt")]
+    for p in sorted([*PACKAGE.rglob("*.py"), *(PACKAGE / n for n in PACKAGE_DATA), *fonts]):
         if "__pycache__" in p.parts or not p.exists():
             continue
         out.append((p.relative_to(AGENT_DIR).as_posix(), p))

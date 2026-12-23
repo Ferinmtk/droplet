@@ -7,12 +7,12 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QMenu, QMessageBox, QProgressBar, QScrollArea,
+from PySide6.QtWidgets import (QFileDialog, QFrame, QMenu, QMessageBox, QProgressBar, QScrollArea,
                                QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 from . import model
-from .widgets import (GOOD, Card, button, device_icon, dot, hbox, icon, icon_label, label, primary, text_color,
-                      title, vbox)
+from .widgets import (Card, Pebble, Tick, button, device_glyph, dot, glyph, hbox, label, primary, quiet, text_color,
+                      theme, title, vbox)
 
 TONES = {"busy": None, "ok": "good", "warn": "warn", "bad": "bad"}
 FAST_MS = 250        # the transfers, while one is going: four times a second
@@ -34,7 +34,7 @@ class TransferRow(QFrame):
         self.bar.setRange(0, 1000)
         self.bar.setTextVisible(False)
         self.bar.setFixedHeight(6)
-        self.cancel = button("Cancel", ("process-stop", "dialog-cancel"))
+        self.cancel = quiet(button("Cancel", ("process-stop", "dialog-cancel")))
         self.cancel.setToolTip("Stop it. The other device is told, and what came of it is deleted there.")
         self.cancel.clicked.connect(lambda: page.cancel_transfer(self.tid, self.name))
         head = hbox(self.title, self.detail, spacing=8)
@@ -92,51 +92,53 @@ class DeviceCard(Card):
         self.peer = peer
         self.setAcceptDrops(True)
 
-        self.icon = icon_label(device_icon(peer.get("os"), model.is_phone(peer.get("os"))), 40)
-        self.check = QCheckBox()
+        self.icon = Pebble(device_glyph(peer.get("os"), model.is_phone(peer.get("os"))), 52)
+        self.check = Tick()
         self.check.setToolTip("Send to this device too")
         self.check.toggled.connect(lambda _on: page.selection_changed())
         self.check.hide()
         self.name = label(size=2.5, bold=True)
+        self.name.setTextFormat(Qt.TextFormat.PlainText)
         self.own_name = label(muted=True, size=-1)
         self.state_dot = label()
         self.state = label(muted=True)
+        self.state.setObjectName("state")
         self.transfer = label(wrap=True)
         self.transfer.hide()
         self.other_badge = label("Someone else's")
         self.other_badge.setObjectName("badge")
+        self.other_badge.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self.other_badge.setToolTip("Paired as someone else's device: files, messages and ring only, unless "
                                     "you changed its Permissions.")
         self.paused_badge = label("Paused")
         self.paused_badge.setObjectName("badge")
         self.paused_badge.setProperty("tone", "paused")
+        self.paused_badge.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self.perms_line = label(muted=True, wrap=True)
 
         more = QToolButton()
         more.setText("⋯")
-        more.setIcon(icon("overflow-menu", "view-more-symbolic", "application-menu"))
+        more.setIcon(glyph("more", "text2"))
         more.setToolTip("More")
         more.setAutoRaise(True)
         more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(more)
-        menu.addAction(icon("internet-web-browser", "applications-internet", "emblem-web"), "Send a link…",
-                       lambda: page.send_link([self.peer]))
-        menu.addAction(icon("media-playback-stop"), "Stop ringing", lambda: page.ring(self.peer, stop=True))
-        menu.addAction(icon("edit-rename", "document-edit"), "Nickname…", lambda: page.nickname(self.peer))
-        menu.addAction(icon("security-medium", "preferences-system-privacy", "dialog-password"), "Permissions…",
-                       lambda: page.permissions(self.peer))
-        menu.addAction(icon("help-about", "dialog-information"), "About this device",
-                       lambda: page.about(self.peer))
+        menu.addAction(glyph("link"), "Send a link…", lambda: page.send_link([self.peer]))
+        menu.addAction(glyph("stop"), "Stop ringing", lambda: page.ring(self.peer, stop=True))
+        menu.addAction(glyph("pencil"), "Nickname…", lambda: page.nickname(self.peer))
+        menu.addAction(glyph("shield"), "Permissions…", lambda: page.permissions(self.peer))
+        menu.addAction(glyph("info"), "About this device", lambda: page.about(self.peer))
         menu.addSeparator()
-        menu.addAction(icon("list-remove", "edit-delete"), "Unpair…", lambda: page.unpair(self.peer))
+        menu.addAction(glyph("unlink", "warn"), "Unpair…", lambda: page.unpair(self.peer))
         more.setMenu(menu)
         self.more = more
 
-        self.b_files = button("Send files…", ("document-send", "document-open"))
-        self.b_clip = button("Send clipboard", ("edit-paste",))
-        self.b_ring = button("Ring", ("preferences-desktop-notification-bell", "audio-volume-high"))
-        self.b_msg = button("Message", ("mail-message-new", "dialog-messages", "mail-send"))
-        self.b_pause = button("Pause", ("media-playback-pause",))
+        self.b_files = button("Send files…", ("file-up",))
+        self.b_clip = button("Clipboard", ("clipboard",))
+        self.b_clip.setToolTip("Send what's on this computer's clipboard")
+        self.b_ring = button("Ring", ("bell",))
+        self.b_msg = button("Message", ("message",))
+        self.b_pause = quiet(button("Pause", ("pause",)))
         self.b_files.clicked.connect(lambda: page.pick_files(self.peer))
         self.b_clip.clicked.connect(lambda: page.send_clipboard(self.peer))
         self.b_ring.clicked.connect(lambda: page.ring(self.peer))
@@ -146,14 +148,14 @@ class DeviceCard(Card):
         head = vbox(hbox(self.name, self.own_name, self.other_badge, self.paused_badge, None, self.b_pause, self.more,
                          spacing=8),
                     hbox(self.state_dot, self.state, None, spacing=6), spacing=2)
-        actions = hbox(self.b_files, self.b_clip, self.b_ring, self.b_msg, None, spacing=6)
+        actions = hbox(self.b_files, self.b_clip, self.b_msg, self.b_ring, None, spacing=8)
         self.rows: dict[str, TransferRow] = {}
         self.rows_box = QVBoxLayout()
         self.rows_box.setSpacing(4)
         self.rows_box.setContentsMargins(0, 0, 0, 0)
-        lay = hbox(vbox(self.check, None), vbox(self.icon, None),
+        lay = hbox(vbox(self.check, None, margins=(0, 16, 0, 0)), vbox(self.icon, None),
                    vbox(head, actions, self.perms_line, self.rows_box, self.transfer, spacing=10),
-                   spacing=14, margins=(16, 14, 12, 14))
+                   spacing=16, margins=(18, 16, 14, 16))
         self.setLayout(lay)
         self.files_dropped.connect(lambda paths: page.send_files(self.peer, paths))
         self.update_peer(peer)
@@ -166,17 +168,27 @@ class DeviceCard(Card):
         self.own_name.setToolTip(note)
         self.own_name.setVisible(bool(note))
         st = model.device_state(peer)
-        color = {model.CONNECTED: GOOD, model.NEARBY: "#38BDF8", model.AWAY: "#9CA3AF"}[st]
-        self.state_dot.setPixmap(dot(color))
+        t = theme(self)
+        color = {model.CONNECTED: t["primary"], model.NEARBY: t["act"], model.AWAY: t["away"]}[st]
+        self.state_dot.setPixmap(dot(color, 9))
+        self.icon.set_glyph(device_glyph(peer.get("os"), model.is_phone(peer.get("os"))),
+                            "off" if st == model.AWAY else "")
+        self.state.setProperty("tone", "on" if st == model.CONNECTED else "")
+        self.state.style().unpolish(self.state)
+        self.state.style().polish(self.state)
         osl = model.os_label(peer.get("os"))
         self.state.setText(model.state_text(peer) + (f" · {osl}" if osl else ""))
         paused, paused_all = model.is_paused(peer), self.page.paused_all
         if paused or model.paused_by_it(peer) or paused_all:
-            self.state_dot.setPixmap(dot("#F59E0B"))
+            self.state_dot.setPixmap(dot("#E08A3C", 9))
+            self.icon.set_glyph(self.icon.name, "off")
+            self.state.setProperty("tone", "")
+            self.state.style().unpolish(self.state)
+            self.state.style().polish(self.state)
         self.other_badge.setVisible(model.is_other(peer))
         self.paused_badge.setVisible(paused)
         self.b_pause.setText("Resume" if paused else "Pause")
-        self.b_pause.setIcon(icon("media-playback-start" if paused else "media-playback-pause"))
+        self.b_pause.setIcon(glyph("play" if paused else "pause", "text2"))
         self.b_pause.setToolTip(f"Share with {self.name.text()} again" if paused else
                                 f"Stop sharing anything with {self.name.text()} until you resume")
         for b, cap in ((self.b_files, "files"), (self.b_clip, "clipboard"), (self.b_ring, "ring"),
@@ -211,6 +223,14 @@ class DeviceCard(Card):
             row = self.rows.pop(tid)
             row.setParent(None)
             row.deleteLater()
+        # the pebble fills with water to how far the first file going out has got
+        going = [t for t in transfers if t.get("state") == "active" and t.get("size")]
+        going.sort(key=lambda t: t.get("dir") != "out")
+        if going:
+            t = going[0]
+            self.icon.set_level(t.get("done", 0) / t["size"], moving=True)
+        else:
+            self.icon.set_level(None)
 
     def set_selecting(self, on: bool):
         self.check.setVisible(on)
@@ -276,26 +296,27 @@ class DevicesPage(QWidget):
         self.live: list = []          # the agent's transfers, as last heard
         self.peers: list = []
 
-        pair = button("Pair a device", ("list-add", "network-connect"))
+        pair = primary("Pair a device", "plus")
         pair.clicked.connect(lambda: win.go("pair"))
-        self.select = button("Select", ("edit-select-all", "checkbox"))
+        self.select = button("Select", ("check",))
         self.select.setCheckable(True)
         self.select.setToolTip("Pick several devices, and send them all the same thing")
         self.select.toggled.connect(self.set_selecting)
         self.hint = label("Drop files on a device to send them.", muted=True)
-        top = hbox(vbox(title("Your devices"), self.hint, spacing=2), None, self.select, pair)
+        top = hbox(vbox(title("Your devices"), self.hint, spacing=2), None, self.select, pair, spacing=10)
 
         # Select: what to send to the devices picked
         self.bar = QFrame()
         self.bar.setObjectName("banner")
         self.picked = label(bold=True)
-        self.m_files = button("Send files…", ("document-send", "document-open"))
-        self.m_clip = button("Send clipboard", ("edit-paste",))
-        self.m_msg = button("Send a message…", ("mail-message-new", "mail-send"))
-        self.m_link = button("Send a link…", ("internet-web-browser", "applications-internet"))
-        self.m_all = button("All my devices")
+        self.m_files = button("Send files…", ("file-up",))
+        self.m_clip = button("Clipboard", ("clipboard",))
+        self.m_clip.setToolTip("Send what's on this computer's clipboard")
+        self.m_msg = button("Send a message…", ("message",))
+        self.m_link = button("Send a link…", ("link",))
+        self.m_all = quiet(button("All my devices"))
         self.m_all.setToolTip("Pick every device of yours (not someone else's)")
-        done = button("Done")
+        done = primary("Done")
         self.m_files.clicked.connect(lambda: self.pick_files_many(self.selected()))
         self.m_clip.clicked.connect(lambda: self.send_clipboard_many(self.selected()))
         self.m_msg.clicked.connect(lambda: self.message_many(self.selected()))
@@ -304,11 +325,11 @@ class DevicesPage(QWidget):
         done.clicked.connect(lambda: self.select.setChecked(False))
         self.bar.setLayout(vbox(hbox(self.picked, None, self.m_all, done, spacing=8),
                                 hbox(self.m_files, self.m_clip, self.m_msg, self.m_link, None, spacing=6),
-                                spacing=8, margins=(14, 10, 14, 10)))
+                                spacing=10, margins=(18, 14, 18, 14)))
         self.bar.hide()
 
         self.list = QVBoxLayout()
-        self.list.setSpacing(10)
+        self.list.setSpacing(12)
         self.list.setContentsMargins(0, 0, 0, 0)
         body = QWidget()
         body.setObjectName("scrollbody")
@@ -321,7 +342,7 @@ class DevicesPage(QWidget):
 
         # nothing paired yet
         self.empty = QWidget()
-        go = primary("Pair a device")
+        go = primary("Pair a device", "plus")
         go.clicked.connect(lambda: win.go("pair"))
         how = label("Pair this computer with your phone or another computer. Open droplet there, "
                     "on the same network, and pair from either side.", muted=True, wrap=True)
@@ -329,12 +350,12 @@ class DevicesPage(QWidget):
         how.setMaximumWidth(420)
         how.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty.setLayout(vbox(
-            None, hbox(None, icon_label(icon("network-wireless", "smartphone", "computer"), 64), None),
-            hbox(None, title("No paired devices yet"), None), hbox(None, how, None),
+            None, hbox(None, Pebble("wifi", 72), None),
+            hbox(None, title("No paired devices yet", 26), None), hbox(None, how, None),
             hbox(None, go, None), None, spacing=12))
 
         self.scroll = scroll
-        self.setLayout(vbox(top, 6, self.bar, scroll, self.empty, spacing=8, margins=(24, 20, 24, 16)))
+        self.setLayout(vbox(top, 8, self.bar, scroll, self.empty, spacing=10, margins=(36, 26, 36, 16)))
 
         self.poll = QTimer(self)
         self.poll.setInterval(1000)
