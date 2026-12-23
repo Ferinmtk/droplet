@@ -775,7 +775,7 @@ def style_sheet(dark: bool) -> str:
     QStatusBar {{ background: transparent; color: {t['text2']}; }}
     QLabel#code {{ color: {t['on']}; }}
     QPushButton#choice {{ background: {t['card']}; border: 1px solid {t['border']}; border-radius: 22px;
-        text-align: left; padding: 0; }}
+        text-align: left; padding: 0; min-height: 76px; }}
     QPushButton#choice:hover, QPushButton#choice:focus {{ border: 2px solid {t['primary']}; }}
     QPushButton#segment {{ padding: 7px 16px; border-radius: 18px; border: 1px solid {t['border']}; }}
     QPushButton#segment:checked {{ background: {t['primary']}; color: #FFFFFF; border: 1px solid {t['primary']}; }}
