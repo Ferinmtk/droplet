@@ -69,6 +69,9 @@ DEFAULTS: dict = {
         # false again. Each device can also be paused on its own (the trust list)
         "paused": False,
     },
+    # Send with Droplet in the file manager's right-click menu (Dolphin, Files, Nemo, Caja),
+    # one entry per device that takes files. false removes it (filemenu.py)
+    "file_manager_menus": True,
     # the iPhone link: the droplet web app on an iPhone connects straight to this
     # computer over WebRTC, with no server (docs/iphone.md). On unless this says false;
     # without its parts (aiortc), the agent runs without it and `droplet-agent doctor` says so.

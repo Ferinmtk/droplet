@@ -183,6 +183,10 @@ def start_mesh(agent, cfg: dict, *, dry_run: bool):
     from .webrtc.bridge import start_bridge
     start_bridge(node, cfg)
     threading.Thread(target=host.roster_loop, args=(agent.stop,), name="mesh-roster-loop", daemon=True).start()
+    if not dry_run:
+        # Send with Droplet in the file manager's menu, kept to the trust list (filemenu.py)
+        from . import filemenu
+        filemenu.start(node, agent.stop)
     return node, host
 
 
