@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a one-line typing field: a white pill with a soft edge -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/card" />
+    <stroke android:width="1dp" android:color="@color/border" />
+    <corners android:radius="24dp" />
+</shape>

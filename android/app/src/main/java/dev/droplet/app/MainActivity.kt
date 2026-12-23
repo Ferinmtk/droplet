@@ -459,7 +459,16 @@ class MainActivity : AppCompatActivity() {
                     box.addView(nv)
                 }
             row.findViewById<TextView>(R.id.name).text = r.name
-            row.findViewById<TextView>(R.id.status).text = r.line
+            row.findViewById<TextView>(R.id.status).apply {
+                val arrived = r.line.endsWith(dev.droplet.app.mesh.Transfers.DROPPED_IN) || r.line.endsWith("Received")
+                val before = text?.toString().orEmpty()
+                text = r.line
+                // the moment it lands: "Dropped in" pops once, and a received file gives a short tap
+                if (arrived && before.isNotEmpty() && before != r.line) {
+                    Motion.pop(this)
+                    if (r.line.endsWith("Received")) confirmTap()
+                }
+            }
             row.findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.progress).apply {
                 visibility = if (r.show) View.VISIBLE else View.GONE
                 setProgressCompat(r.percent, false)

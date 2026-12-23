@@ -453,7 +453,7 @@
     <string name="mesh_unpaired_untold">Unpaired %1$s. It wasn\'t reachable, so it still lists this phone until it\'s unpaired there too.</string>
     <string name="mesh_failed">Couldn\'t: %1$s</string>
     <string name="mesh_chat_hint">Message</string>
-    <string name="mesh_chat_send">Send</string>
+    <string name="mesh_chat_send">Drop</string>
     <string name="mesh_chat_empty">No messages with %1$s yet.</string>
     <string name="mesh_chat_waiting">waiting: %1$s</string>
     <string name="mesh_chat_sending">sending…</string>

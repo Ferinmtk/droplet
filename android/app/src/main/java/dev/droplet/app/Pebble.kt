@@ -19,7 +19,7 @@ import org.xmlpull.v1.XmlPullParser
  * pairing code's digits use it.
  *
  * In XML: `<drawable class="dev.droplet.app.PebbleDrawable" android:color="@color/pebble" />`,
- * with `android:strokeColor` and `android:strokeWidth` for an edge.
+ * with `android:strokeColor` and `android:width` (the edge's width) for an edge.
  */
 class PebbleDrawable private constructor(private val state: State) : Drawable() {
     constructor() : this(State())
@@ -41,12 +41,12 @@ class PebbleDrawable private constructor(private val state: State) : Drawable() 
     override fun inflate(r: Resources, parser: XmlPullParser, attrs: AttributeSet, theme: Resources.Theme?) {
         super.inflate(r, parser, attrs, theme)
         // sorted by attribute id, as obtainAttributes wants
-        val ids = intArrayOf(android.R.attr.color, android.R.attr.strokeWidth, android.R.attr.strokeColor).sortedArray()
+        val ids = intArrayOf(android.R.attr.color, android.R.attr.width, android.R.attr.strokeColor).sortedArray()
         val a = if (theme != null) theme.obtainStyledAttributes(attrs, ids, 0, 0) else r.obtainAttributes(attrs, ids)
         try {
             state.fill = a.getColorStateList(ids.indexOf(android.R.attr.color))
             state.stroke = a.getColorStateList(ids.indexOf(android.R.attr.strokeColor))
-            state.strokeWidth = a.getDimension(ids.indexOf(android.R.attr.strokeWidth), 0f)
+            state.strokeWidth = a.getDimension(ids.indexOf(android.R.attr.width), 0f)
         } finally {
             a.recycle()
         }

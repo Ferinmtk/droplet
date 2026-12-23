@@ -38,25 +38,35 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="8dp">
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="10dp">
 
         <EditText
             android:id="@+id/input"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:background="@drawable/field_pill"
             android:hint="@string/mesh_chat_hint"
             android:importantForAutofill="no"
             android:inputType="textMultiLine|textCapSentences"
             android:maxLines="5"
-            android:textColor="@color/text" />
+            android:minHeight="48dp"
+            android:paddingHorizontal="18dp"
+            android:paddingVertical="12dp"
+            android:textColor="@color/text"
+            android:textColorHint="@color/dim"
+            android:textSize="15sp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/send"
+            style="@style/Droplet.Teal.Primary"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
             android:layout_marginStart="8dp"
+            android:minHeight="48dp"
+            android:paddingHorizontal="22dp"
             android:text="@string/mesh_chat_send"
-            app:cornerRadius="10dp" />
+            android:textSize="15sp" />
     </LinearLayout>
 </LinearLayout>

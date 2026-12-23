@@ -41,3 +41,11 @@ fun android.content.Context.motionOff(): Boolean =
 
 fun ViewGroup.inflate(layout: Int): View =
     android.view.LayoutInflater.from(context).inflate(layout, this, false)
+
+/** A short tap to feel: a file dropped in, the codes matched. */
+fun View.confirmTap() {
+    performHapticFeedback(
+        if (android.os.Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.CONFIRM
+        else android.view.HapticFeedbackConstants.VIRTUAL_KEY
+    )
+}

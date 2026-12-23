@@ -10,11 +10,12 @@
     android:paddingHorizontal="16dp"
     android:paddingBottom="16dp">
 
-    <!-- header: back, title, connection dot -->
+    <!-- header: back, title with the connection under it, the Bluetooth remote -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="wrap_content"
         android:gravity="center_vertical"
+        android:minHeight="64dp"
         android:orientation="horizontal">
 
         <ImageButton
@@ -26,38 +27,54 @@
             android:contentDescription="@string/back"
             android:src="@drawable/ic_back" />
 
-        <TextView
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/remote_title"
-            android:textColor="@color/text"
-            android:textSize="20sp"
-            android:textStyle="bold" />
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/Droplet.ScreenTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/remote_title"
+                android:textSize="26sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View
+                    android:id="@+id/live_dot"
+                    android:layout_width="7dp"
+                    android:layout_height="7dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/r_dot" />
+
+                <TextView
+                    android:id="@+id/live"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/dim"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
 
         <ImageButton
             android:id="@+id/bluetooth"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:layout_marginEnd="4dp"
+            android:layout_marginEnd="-8dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/bt_open"
             android:src="@drawable/ic_touchpad"
-            app:tint="@color/dim" />
-
-        <View
-            android:id="@+id/live_dot"
-            android:layout_width="10dp"
-            android:layout_height="10dp"
-            android:layout_marginEnd="8dp"
-            android:background="@drawable/r_dot" />
-
-        <TextView
-            android:id="@+id/live"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/dim"
-            android:textSize="13sp" />
+            app:tint="@color/accent_icon" />
     </LinearLayout>
 
     <!-- which computer the keys go to -->
@@ -84,11 +101,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/remote_presenting_on"
-                android:textAllCaps="true"
-                android:letterSpacing="0.08"
                 android:textColor="@color/dim"
-                android:textSize="11sp"
-                android:textStyle="bold" />
+                android:textSize="13sp"
+                android:fontFamily="@font/plus_jakarta_sans_semibold" />
 
             <TextView
                 android:id="@+id/target"
@@ -116,12 +131,12 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:background="?attr/selectableItemBackground"
-        android:fontFamily="monospace"
+        android:fontFamily="@font/bricolage"
+        android:fontFeatureSettings="tnum"
         android:gravity="center"
         android:text="00:00"
         android:textColor="@color/text"
         android:textSize="56sp"
-        android:textStyle="bold"
         tools:ignore="HardcodedText" />
 
     <TextView
@@ -143,9 +158,11 @@
         android:backgroundTint="@color/primary"
         android:minHeight="140dp"
         android:text="@string/remote_next"
+        android:fontFamily="@font/bricolage"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
         android:textColor="@color/on_primary"
-        android:textSize="30sp"
-        android:textStyle="bold"
+        android:textSize="34sp"
         app:cornerRadius="28dp"
         app:icon="@drawable/ic_arrow_right"
         app:iconGravity="textEnd"
@@ -158,17 +175,19 @@
         android:layout_width="match_parent"
         android:layout_height="96dp"
         android:layout_marginTop="12dp"
-        android:backgroundTint="@color/card_2"
+        android:backgroundTint="@color/card"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
         android:text="@string/remote_prev"
-        android:textColor="@color/text"
+        android:textColor="@color/chip_text"
         android:textSize="22sp"
-        android:textStyle="bold"
+        android:fontFamily="@font/plus_jakarta_sans_extrabold"
         app:cornerRadius="28dp"
         app:icon="@drawable/ic_arrow_left"
         app:iconGravity="textStart"
         app:iconPadding="12dp"
         app:iconSize="28dp"
-        app:iconTint="@color/text"
+        app:iconTint="@color/chip_text"
         app:strokeColor="@color/border"
         app:strokeWidth="1dp" />
 
@@ -182,50 +201,50 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/start"
             android:layout_width="0dp"
-            android:layout_height="64dp"
+            android:layout_height="52dp"
             android:layout_weight="1"
             android:backgroundTint="@color/card"
             android:text="@string/remote_start"
             android:textColor="@color/accent"
             android:textSize="15sp"
-            app:cornerRadius="20dp"
+            app:cornerRadius="999dp"
             app:icon="@drawable/ic_play"
             app:iconGravity="textStart"
             app:iconTint="@color/accent"
-            app:strokeColor="@color/line"
+            app:strokeColor="@color/border"
             app:strokeWidth="1dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/black"
             android:layout_width="0dp"
-            android:layout_height="64dp"
+            android:layout_height="52dp"
             android:layout_marginHorizontal="8dp"
             android:layout_weight="1"
             android:backgroundTint="@color/card"
             android:text="@string/remote_black"
-            android:textColor="@color/text"
+            android:textColor="@color/text_3"
             android:textSize="15sp"
-            app:cornerRadius="20dp"
+            app:cornerRadius="999dp"
             app:icon="@drawable/ic_blank"
             app:iconGravity="textStart"
-            app:iconTint="@color/text"
-            app:strokeColor="@color/line"
+            app:iconTint="@color/text_3"
+            app:strokeColor="@color/border"
             app:strokeWidth="1dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/end"
             android:layout_width="0dp"
-            android:layout_height="64dp"
+            android:layout_height="52dp"
             android:layout_weight="1"
             android:backgroundTint="@color/card"
             android:text="@string/remote_end"
             android:textColor="@color/coral"
             android:textSize="15sp"
-            app:cornerRadius="20dp"
+            app:cornerRadius="999dp"
             app:icon="@drawable/ic_square"
             app:iconGravity="textStart"
             app:iconTint="@color/coral"
-            app:strokeColor="@color/line"
+            app:strokeColor="@color/border"
             app:strokeWidth="1dp" />
     </LinearLayout>
 

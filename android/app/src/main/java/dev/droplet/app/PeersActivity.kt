@@ -293,7 +293,10 @@ class PeersActivity : AppCompatActivity() {
         b.codeHelp.text = getString(R.string.pair_check_out, og.peerName)
         b.codeYes.visibility = View.VISIBLE
         b.codeYes.setText(R.string.pair_they_match)
-        b.codeYes.setOnClickListener { askRelation(og.peerName) { relation -> if (outgoing === og) confirmOutgoing(og, relation) } }
+        b.codeYes.setOnClickListener {
+            it.confirmTap()
+            askRelation(og.peerName) { relation -> if (outgoing === og) confirmOutgoing(og, relation) }
+        }
         b.codeNo.setText(R.string.pair_no_match)
         if (og.peerOs.isNotEmpty()) b.doneIcon.setImageResource(iconFor(og.peerOs))
     }
@@ -363,6 +366,7 @@ class PeersActivity : AppCompatActivity() {
         b.codeYes.visibility = View.VISIBLE
         b.codeYes.setText(R.string.pair_they_match)
         b.codeYes.setOnClickListener {
+            it.confirmTap()
             askRelation(r.name) { relation ->
                 if (incoming !== r) return@askRelation
                 incoming = null

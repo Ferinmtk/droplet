@@ -555,19 +555,15 @@
                 android:layout_height="wrap_content"
                 android:text="@string/setup_waiting" />
 
-            <TextView
+            <dev.droplet.app.PebbleCodeView
                 android:id="@+id/code"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:background="@drawable/r_code"
-                android:fontFamily="monospace"
+                android:layout_marginTop="18dp"
+                android:fontFamily="@font/bricolage"
                 android:gravity="center"
-                android:letterSpacing="0.35"
-                android:paddingVertical="24dp"
-                android:textColor="@color/accent"
-                android:textSize="52sp"
-                android:textStyle="bold"
+                android:textColor="@color/chip_text"
+                android:textSize="36sp"
                 tools:text="7156" />
 
             <TextView
