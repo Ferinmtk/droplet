@@ -46,6 +46,8 @@ class PeersActivity : AppCompatActivity() {
     /** Bumped whenever a pairing is started or given up, so a late answer to an old one is dropped. */
     private var attempt = 0
     private var answering: String? = null
+    /** While this is open: the multicast lock and the scan of this Wi-Fi for devices mDNS doesn't show. */
+    private var finder: PeerFinder? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         edgeToEdge()
@@ -94,6 +96,8 @@ class PeersActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         Mesh.hold(TAG)
+        finder?.stop()
+        finder = PeerFinder(this).start()
     }
 
     override fun onResume() {
@@ -109,6 +113,8 @@ class PeersActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        finder?.stop()
+        finder = null
         Mesh.release(TAG)
         super.onStop()
     }
