@@ -164,7 +164,7 @@ object Ringer {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
-            .setColor(0xFF38BDF8.toInt())
+            .setColor(0xFF7C3AED.toInt())
             .setContentIntent(full)
             .setFullScreenIntent(full, true)
             .setDeleteIntent(stop)

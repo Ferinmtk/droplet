@@ -6,7 +6,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -22,8 +21,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AppCompatActivity
@@ -112,7 +109,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // droplet's dark teal, whatever the system theme
-        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        edgeToEdge()
         super.onCreate(savedInstanceState)
         if (!Prefs.isSetUp) {
             startActivity(Intent(this, SetupActivity::class.java))
@@ -366,6 +363,18 @@ class MainActivity : AppCompatActivity() {
             "hub", "hub-mailbox" -> R.drawable.r_dot_hub
             else -> R.drawable.r_dot
         })
+        // reached directly: purple words and a dot that breathes; out of reach: a grey pebble
+        val live = p.route in setOf("lan", "tailnet") && !e.paused && !Mesh.pausedAll
+        val away = p.route == "offline" || e.paused || Mesh.pausedAll
+        v.findViewById<TextView>(R.id.route).apply {
+            setTextColor(ContextCompat.getColor(this@MainActivity, if (live) R.color.accent else R.color.dim))
+            setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this@MainActivity, R.font.jakarta),
+                if (live) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        }
+        v.findViewById<View>(R.id.icon_bg).setBackgroundResource(if (away) R.drawable.pebble_off else R.drawable.pebble)
+        v.findViewById<ImageView>(R.id.icon).imageTintList = android.content.res.ColorStateList.valueOf(
+            ContextCompat.getColor(this, if (away) R.color.pebble_off_icon else R.color.pebble_icon))
+        if (live) Motion.breathe(v.findViewById(R.id.dot))
         /** An action greyed out, saying why when tapped; or as usual. */
         fun action(id: Int, t: String, go: () -> Unit) = v.findViewById<View>(id).apply {
             val why = PermsUi.unavailable(p, t)
@@ -401,6 +410,7 @@ class MainActivity : AppCompatActivity() {
             isChecked = e.fp in ticked
         }
         if (selecting) {
+            if (e.fp in ticked) v.setBackgroundResource(R.drawable.r_card_ticked)
             for (id in listOf(R.id.actions, R.id.pause, R.id.more)) v.findViewById<View>(id).visibility = View.GONE
             v.setOnClickListener {
                 allMine = false
@@ -449,10 +459,23 @@ class MainActivity : AppCompatActivity() {
                     box.addView(nv)
                 }
             row.findViewById<TextView>(R.id.name).text = r.name
-            row.findViewById<TextView>(R.id.status).text = r.line
+            row.findViewById<TextView>(R.id.status).apply {
+                val arrived = r.line.endsWith(dev.droplet.app.mesh.Transfers.DROPPED_IN) || r.line.endsWith("Received")
+                val before = text?.toString().orEmpty()
+                text = r.line
+                // the moment it lands: "Dropped in" pops once, and a received file gives a short tap
+                if (arrived && before.isNotEmpty() && before != r.line) {
+                    Motion.pop(this)
+                    if (r.line.endsWith("Received")) confirmTap()
+                }
+            }
             row.findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.progress).apply {
                 visibility = if (r.show) View.VISIBLE else View.GONE
                 setProgressCompat(r.percent, false)
+            }
+            row.findViewById<WaterPebble>(R.id.water).apply {
+                level = if (r.show) r.percent / 100f else 0f
+                moving = r.show && r.percent in 1..99
             }
             row.findViewById<View>(R.id.cancel).visibility = if (r.cancellable) View.VISIBLE else View.GONE
         }

@@ -3,12 +3,9 @@ package dev.droplet.app
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import dev.droplet.app.databinding.ActivityRingBinding
 
@@ -20,7 +17,7 @@ class RingActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // the ring screen is always dark, whatever the system theme
-        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        edgeToEdge()
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true)
@@ -37,10 +34,10 @@ class RingActivity : AppCompatActivity() {
             Ringer.stop(this, tellHub = true)
             finish()
         }
-        pulse = ObjectAnimator.ofPropertyValuesHolder(b.drop,
-            PropertyValuesHolder.ofFloat("scaleX", 1f, 1.15f),
-            PropertyValuesHolder.ofFloat("scaleY", 1f, 1.15f)).apply {
-            duration = 600
+        if (!motionOff()) pulse = ObjectAnimator.ofPropertyValuesHolder(b.drop,
+            PropertyValuesHolder.ofFloat("scaleX", 1f, 1.08f),
+            PropertyValuesHolder.ofFloat("scaleY", 1f, 1.08f)).apply {
+            duration = 700
             repeatCount = ValueAnimator.INFINITE
             repeatMode = ValueAnimator.REVERSE
             start()

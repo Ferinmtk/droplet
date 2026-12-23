@@ -36,15 +36,15 @@ class TvPadView @JvmOverloads constructor(context: Context, attrs: AttributeSet?
 
     private val dp = resources.displayMetrics.density
     private fun color(id: Int) = ContextCompat.getColor(context, id)
-    private val card = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(R.color.r_card) }
-    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dp; color = color(R.color.r_line_2) }
-    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(R.color.r_accent_soft) }
-    private val dotEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f * dp; color = color(R.color.r_accent) }
+    private val card = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(R.color.card) }
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dp; color = color(R.color.border) }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(R.color.accent_soft) }
+    private val dotEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f * dp; color = color(R.color.accent) }
     private val arrow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 2.6f * dp; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
     }
     private val hint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.CENTER; textSize = 13 * resources.displayMetrics.scaledDensity; color = color(R.color.r_dim)
+        textAlign = Paint.Align.CENTER; textSize = 13 * resources.displayMetrics.scaledDensity; color = color(R.color.dim)
     }
     private val rect = RectF()
     private val path = Path()
@@ -102,7 +102,7 @@ class TvPadView @JvmOverloads constructor(context: Context, attrs: AttributeSet?
     }
 
     private fun chevron(canvas: Canvas, x: Float, y: Float, ux: Float, uy: Float, s: Float, on: Boolean) {
-        arrow.color = color(if (on) R.color.r_accent else R.color.r_line_2)
+        arrow.color = color(if (on) R.color.accent else R.color.border)
         val px = -uy
         val py = ux
         path.reset()

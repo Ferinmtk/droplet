@@ -24,13 +24,33 @@ import java.io.File
 class ScreensTest {
     private val out = System.getProperty("droplet.shots").orEmpty()
 
-    private fun shoot(activity: Activity, name: String) {
+    /** Added to each shot's name: "-dark" for the dark mode run. */
+    private var suffix = ""
+
+    private fun shoot(activity: Activity, name0: String) {
+        val name = name0 + suffix
         shadowOf(Looper.getMainLooper()).idle()
         val root = activity.window.decorView
         val bmp = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         root.draw(android.graphics.Canvas(bmp))
         File(out).mkdirs()
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** The same screens with the phone in dark mode: true black, the purple unchanged. */
+    @Test
+    @Config(qualifiers = "+night")
+    fun dark() {
+        assumeTrue(out.isNotEmpty())
+        suffix = "-dark"
+        try {
+            remote()
+            homeWithAHub()
+            pairing()
+            bluetooth()
+        } finally {
+            suffix = ""
+        }
     }
 
     @Test
@@ -176,6 +196,19 @@ class ScreensTest {
         val a = bluetoothScreen()
         connected(live)
         shoot(a.get(), "bt-touchpad")
+        // a finger sliding across the pad: the keys around it rise and glow
+        val pad = a.get().findViewById<TouchpadView>(R.id.pad)
+        val t0 = android.os.SystemClock.uptimeMillis()
+        fun touch(action: Int, x: Float, y: Float, at: Long) =
+            android.view.MotionEvent.obtain(t0, at, action, x, y, 0).also { pad.dispatchTouchEvent(it); it.recycle() }
+        touch(android.view.MotionEvent.ACTION_DOWN, pad.width * 0.3f, pad.height * 0.7f, t0)
+        for (k in 1..12) {
+            idleFor(16)
+            touch(android.view.MotionEvent.ACTION_MOVE, pad.width * (0.3f + k * 0.025f), pad.height * (0.7f - k * 0.025f), t0 + k * 16L)
+        }
+        idleFor(16)
+        shoot(a.get(), "bt-touchpad-glow")
+        touch(android.view.MotionEvent.ACTION_CANCEL, pad.width * 0.6f, pad.height * 0.4f, t0 + 220)
         a.get().findViewById<android.view.View>(R.id.tab_keys).performClick()
         shoot(a.get(), "bt-keyboard")
         a.get().findViewById<android.view.View>(R.id.tab_media).performClick()

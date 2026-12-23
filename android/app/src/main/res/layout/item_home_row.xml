@@ -15,15 +15,15 @@
     <FrameLayout
         android:layout_width="40dp"
         android:layout_height="40dp"
-        android:background="@drawable/r_icon_bg">
+        android:background="@drawable/pebble">
 
         <ImageView
             android:id="@+id/icon"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
             android:layout_gravity="center"
             android:contentDescription="@null"
-            android:tint="@color/r_accent"
+            android:tint="@color/pebble_icon"
             tools:ignore="UseAppTint"
             tools:src="@drawable/ic_file" />
     </FrameLayout>
@@ -41,8 +41,9 @@
             android:layout_height="wrap_content"
             android:ellipsize="middle"
             android:maxLines="1"
-            android:textColor="@color/r_text"
+            android:textColor="@color/text"
             android:textSize="15sp"
+            android:textStyle="bold"
             tools:text="IMG_20260919_101500.jpg" />
 
         <TextView
@@ -52,7 +53,7 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/r_dim"
+            android:textColor="@color/dim"
             android:textSize="13sp"
             tools:text="from slim · 5 minutes ago" />
     </LinearLayout>
@@ -64,6 +65,6 @@
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/home_share_file"
         android:src="@drawable/ic_share"
-        android:tint="@color/r_dim"
+        android:tint="@color/accent_icon"
         tools:ignore="UseAppTint" />
 </LinearLayout>

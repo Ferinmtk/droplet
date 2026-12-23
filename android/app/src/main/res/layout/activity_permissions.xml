@@ -7,7 +7,7 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/r_bg"
+    android:background="@drawable/bg_screen"
     android:fillViewport="true">
 
     <LinearLayout
@@ -32,7 +32,7 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/setup_back"
                 android:src="@drawable/ic_back"
-                android:tint="@color/r_text"
+                android:tint="@color/text"
                 tools:ignore="UseAppTint" />
 
             <LinearLayout
@@ -68,7 +68,7 @@
             android:layout_marginTop="12dp"
             android:background="@drawable/r_card"
             android:padding="14dp"
-            android:textColor="@color/r_text"
+            android:textColor="@color/text"
             android:visibility="gone"
             tools:text="Brian's laptop paused sharing with this phone: what you send it waits."
             tools:visibility="visible" />
@@ -97,7 +97,7 @@
                 android:layout_height="wrap_content"
                 android:minHeight="56dp"
                 android:paddingStart="8dp"
-                android:textColor="@color/r_text"
+                android:textColor="@color/text"
                 android:textSize="16sp"
                 tools:text="My device" />
 
@@ -107,7 +107,7 @@
                 android:layout_height="wrap_content"
                 android:minHeight="56dp"
                 android:paddingStart="8dp"
-                android:textColor="@color/r_text"
+                android:textColor="@color/text"
                 android:textSize="16sp"
                 tools:text="Someone else's" />
         </RadioGroup>
@@ -125,7 +125,7 @@
                 android:id="@+id/paused"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="@color/r_text"
+                android:textColor="@color/text"
                 android:textSize="16sp"
                 tools:text="Pause sharing with Brian's laptop" />
 

@@ -2,4 +2,6 @@
 <resources>
     <!-- the Open button under a link in Messages, made in code -->
     <item name="open_link" type="id" />
+    <!-- the looping animation a view runs (Motion), so a new one replaces it -->
+    <item name="motion_loop" type="id" />
 </resources>

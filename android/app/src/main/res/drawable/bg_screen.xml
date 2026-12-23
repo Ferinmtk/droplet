@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- every screen's background: the page colour with a soft glow at the top -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/bg" />
+    <item android:gravity="top|fill_horizontal" android:height="420dp">
+        <shape>
+            <gradient android:type="radial" android:centerX="0.15" android:centerY="0"
+                android:gradientRadius="380dp"
+                android:startColor="@color/glow_1" android:endColor="@color/glow_1_clear" />
+        </shape>
+    </item>
+    <item android:gravity="top|fill_horizontal" android:height="300dp">
+        <shape>
+            <gradient android:type="radial" android:centerX="1" android:centerY="0"
+                android:gradientRadius="260dp"
+                android:startColor="@color/glow_2" android:endColor="@color/glow_2_clear" />
+        </shape>
+    </item>
+</layer-list>

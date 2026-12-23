@@ -1,30 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- the web app's palette (templates/index.html), light scheme -->
+    <!-- droplet's look: light by default, true black at night (values-night) -->
     <color name="ic_launcher_background">#0E1A33</color>
-    <color name="bg">#F1F5F9</color>
-    <color name="card">#FFFFFF</color>
-    <color name="line">#CBD5E1</color>
-    <color name="text">#0F172A</color>
-    <color name="dim">#64748B</color>
-    <color name="accent">#0284C7</color>
-    <color name="on_accent">#FFFFFF</color>
-    <color name="danger">#DC2626</color>
-    <color name="online">#16A34A</color>
-    <color name="drop">#38BDF8</color>
 
-    <!-- the web app's redesigned dark palette, for the presentation remote
-         (always dark: it's used in a dimmed room) -->
-    <color name="r_bg">#061419</color>
-    <color name="r_card">#0B1F26</color>
-    <color name="r_card_2">#11292F</color>
-    <color name="r_line">#173640</color>
-    <color name="r_line_2">#22474F</color>
-    <color name="r_text">#E3F1EF</color>
-    <color name="r_dim">#7D9DA0</color>
-    <color name="r_accent">#4DE8D4</color>
-    <color name="r_on_accent">#032824</color>
-    <color name="r_coral">#FF8468</color>
-    <color name="r_coral_soft">#24FF8468</color>
-    <color name="r_accent_soft">#1F4DE8D4</color>
+    <color name="bg">#FDFCFF</color>
+    <!-- the soft glow at the top of each screen -->
+    <color name="glow_1">#EDE5FF</color>
+    <color name="glow_2">#FAE8F6</color>
+    <color name="card">#FFFFFF</color>
+    <!-- keys, tiles and quiet buttons inside or beside cards -->
+    <color name="card_2">#F7F4FF</color>
+    <color name="line">#ECE7F9</color>
+    <!-- inputs, chips and secondary buttons -->
+    <color name="border">#DFD7F7</color>
+    <color name="text">#1D1832</color>
+    <color name="dim">#6A6385</color>
+    <color name="text_3">#48405F</color>
+
+    <!-- filled buttons, switches, progress, the connected dot: always with white on top -->
+    <color name="primary">#7C3AED</color>
+    <color name="primary_pressed">#6D28D9</color>
+    <color name="on_primary">#FFFFFF</color>
+    <color name="primary_soft">#337C3AED</color>
+
+    <!-- purple words and icons on cards -->
+    <color name="accent">#6B45DF</color>
+    <color name="accent_icon">#7656E8</color>
+    <color name="chip_text">#4A33A8</color>
+    <color name="accent_soft">#1F7C3AED</color>
+
+    <!-- icon tiles -->
+    <color name="pebble">#ECE5FF</color>
+    <color name="pebble_icon">#4A33A8</color>
+    <color name="pebble_off">#F1EEF7</color>
+    <color name="pebble_off_icon">#8D87A3</color>
+    <color name="pebble_file">#F2EDFF</color>
+
+    <color name="bubble_mine">#4A33A8</color>
+    <color name="bubble_theirs">#FFFFFF</color>
+
+    <color name="coral">#C2431E</color>
+    <color name="coral_soft">#14C2431E</color>
+    <color name="paused_bg">#FFF3E6</color>
+    <color name="paused_text">#7A320A</color>
+    <color name="switch_off">#DCD6EA</color>
+
+    <!-- the touchpad keeps its black keys and teal glow in both themes -->
+    <color name="pad_top">#15161B</color>
+    <color name="pad_bottom">#0A0A0D</color>
+    <color name="pad_key">#1E1E24</color>
+    <color name="pad_glow">#2DD4BF</color>
+    <color name="pad_text">#8F8C9C</color>
+    <color name="card_edge">#E7E1F8</color>
+    <color name="tab_on">#FFFFFF</color>
+    <color name="glow_1_clear">#00EDE5FF</color>
+    <color name="glow_2_clear">#00FAE8F6</color>
 </resources>

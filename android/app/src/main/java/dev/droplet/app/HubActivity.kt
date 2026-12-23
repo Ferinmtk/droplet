@@ -433,7 +433,7 @@ class HubActivity : AppCompatActivity() {
         b.offline.visibility = View.VISIBLE
         b.progress.visibility = View.GONE
         web.visibility = View.INVISIBLE
-        setBarColour(ContextCompat.getColor(this, R.color.r_bg))
+        setBarColour(ContextCompat.getColor(this, R.color.bg))
     }
 
     private fun showWeb() {

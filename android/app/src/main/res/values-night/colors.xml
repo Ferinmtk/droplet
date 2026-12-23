@@ -1,12 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#0F172A</color>
-    <color name="card">#1E293B</color>
-    <color name="line">#334155</color>
-    <color name="text">#E2E8F0</color>
-    <color name="dim">#94A3B8</color>
-    <color name="accent">#38BDF8</color>
-    <color name="on_accent">#0F172A</color>
-    <color name="danger">#F87171</color>
-    <color name="online">#4ADE80</color>
+    <!-- true black at night; the purple fill stays the same, with white on top -->
+    <color name="bg">#000000</color>
+    <color name="glow_1">#2B1661</color>
+    <color name="glow_2">#1A0F33</color>
+    <color name="card">#111013</color>
+    <color name="card_2">#18161D</color>
+    <color name="line">#1F1D25</color>
+    <color name="border">#2A2733</color>
+    <color name="text">#F6F4FA</color>
+    <color name="dim">#A6A2B3</color>
+    <color name="text_3">#CFCBDA</color>
+
+    <color name="accent">#B497FF</color>
+    <color name="accent_icon">#B497FF</color>
+    <color name="chip_text">#C9B5FF</color>
+    <color name="accent_soft">#297C3AED</color>
+
+    <color name="pebble">#22173F</color>
+    <color name="pebble_icon">#C9B5FF</color>
+    <color name="pebble_off">#1A1920</color>
+    <color name="pebble_off_icon">#6E6A7C</color>
+    <color name="pebble_file">#22173F</color>
+
+    <color name="bubble_mine">#5B21B6</color>
+    <color name="bubble_theirs">#18161D</color>
+
+    <color name="coral">#FF8A6B</color>
+    <color name="coral_soft">#1FFF8A6B</color>
+    <color name="paused_bg">#2A1A0D</color>
+    <color name="paused_text">#FFB27A</color>
+    <color name="switch_off">#2A2733</color>
+    <color name="card_edge">#1F1D25</color>
+    <color name="tab_on">#2A2733</color>
+    <color name="glow_1_clear">#002B1661</color>
+    <color name="glow_2_clear">#001A0F33</color>
 </resources>

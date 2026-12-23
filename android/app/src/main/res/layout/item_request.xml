@@ -20,7 +20,7 @@
             android:id="@+id/title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="@color/r_text"
+            android:textColor="@color/text"
             android:textSize="16sp"
             android:textStyle="bold"
             tools:text="office-pc wants to pair" />
@@ -30,7 +30,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:textColor="@color/r_dim"
+            android:textColor="@color/dim"
             android:textSize="13.5sp"
             tools:text="Check the code on both screens" />
     </LinearLayout>
@@ -41,6 +41,6 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="10dp"
-        android:backgroundTint="@color/r_coral"
+        android:backgroundTint="@color/coral"
         android:text="@string/home_request_answer" />
 </LinearLayout>

@@ -20,8 +20,6 @@ import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -34,6 +32,7 @@ import dev.droplet.app.BluetoothActivity
 import dev.droplet.app.Prefs
 import dev.droplet.app.R
 import dev.droplet.app.databinding.ActivityTvBinding
+import dev.droplet.app.edgeToEdge
 import dev.droplet.app.padForSystemBars
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flatMapLatest
@@ -59,7 +58,7 @@ class TvActivity : AppCompatActivity() {
     private val presser = Presser()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        edgeToEdge()
         super.onCreate(savedInstanceState)
         if (Tv.selected() == null) {
             // nothing paired yet: find one first
@@ -301,7 +300,7 @@ class TvActivity : AppCompatActivity() {
         addView(key)
         addView(TextView(this@TvActivity).apply {
             setText(caption)
-            setTextColor(ContextCompat.getColor(this@TvActivity, R.color.r_dim))
+            setTextColor(ContextCompat.getColor(this@TvActivity, R.color.dim))
             textSize = 12f
             gravity = Gravity.CENTER
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -415,7 +414,7 @@ class TvActivity : AppCompatActivity() {
             container.addView(u)
             container.addView(TextView(this).apply {
                 setText(label)
-                setTextColor(ContextCompat.getColor(this@TvActivity, R.color.r_dim))
+                setTextColor(ContextCompat.getColor(this@TvActivity, R.color.dim))
                 textSize = 12f
                 letterSpacing = 0.1f
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -452,8 +451,8 @@ class TvActivity : AppCompatActivity() {
             val play = key == "MEDIA_PLAY_PAUSE"
             val k = roundKey(icon, label, if (play) 60 else 52)
             if (play) {
-                k.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.r_accent))
-                k.iconTint = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.r_on_accent))
+                k.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.primary))
+                k.iconTint = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.on_primary))
                 k.strokeWidth = 0
             }
             // rewind and fast-forward held keep seeking, as a TV remote's do
@@ -530,7 +529,7 @@ class TvActivity : AppCompatActivity() {
             if (glyph != null) {
                 icon.addView(ImageView(this).apply {
                     setImageResource(glyph)
-                    imageTintList = ColorStateList.valueOf(ContextCompat.getColor(this@TvActivity, R.color.r_text))
+                    imageTintList = ColorStateList.valueOf(ContextCompat.getColor(this@TvActivity, R.color.text))
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }, FrameLayout.LayoutParams((26 * px).toInt(), (26 * px).toInt(), Gravity.CENTER))
             } else {
@@ -538,7 +537,7 @@ class TvActivity : AppCompatActivity() {
                     text = letters[app.id]
                     textSize = 18f
                     setTypeface(typeface, android.graphics.Typeface.BOLD)
-                    setTextColor(ContextCompat.getColor(this@TvActivity, R.color.r_text))
+                    setTextColor(ContextCompat.getColor(this@TvActivity, R.color.text))
                     gravity = Gravity.CENTER
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -549,7 +548,7 @@ class TvActivity : AppCompatActivity() {
                 textSize = 12f
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                setTextColor(ContextCompat.getColor(this@TvActivity, R.color.r_dim))
+                setTextColor(ContextCompat.getColor(this@TvActivity, R.color.dim))
                 gravity = Gravity.CENTER
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -619,7 +618,7 @@ class TvActivity : AppCompatActivity() {
                     else -> MaterialButton(roundTheme).apply {
                         text = key
                         textSize = 20f
-                        setTextColor(ContextCompat.getColor(this@TvActivity, R.color.r_text))
+                        setTextColor(ContextCompat.getColor(this@TvActivity, R.color.text))
                         contentDescription = getString(R.string.tv_number, key)
                         layoutParams = LinearLayout.LayoutParams((56 * px).toInt(), (56 * px).toInt())
                     }
@@ -746,7 +745,7 @@ class TvActivity : AppCompatActivity() {
         })
 
         val on = s.connected && s.on == true
-        b.power.iconTint = ColorStateList.valueOf(color(if (on) R.color.r_accent else R.color.r_dim))
+        b.power.iconTint = ColorStateList.valueOf(color(if (on) R.color.accent else R.color.dim))
         b.power.contentDescription = getString(if (on) R.string.tv_turn_off else R.string.tv_turn_on)
         b.power.tooltipText = b.power.contentDescription
 
@@ -759,7 +758,7 @@ class TvActivity : AppCompatActivity() {
             b.volumeIcon.setImageResource(if (v.muted) R.drawable.tv_ic_muted else R.drawable.tv_ic_vol)
             b.volumeRow.contentDescription = if (v.muted) getString(R.string.tv_volume_muted) else getString(R.string.tv_volume, v.level, v.max)
         }
-        muteKeys.forEach { it.iconTint = ColorStateList.valueOf(color(if (v?.muted == true) R.color.r_coral else R.color.r_text)) }
+        muteKeys.forEach { it.iconTint = ColorStateList.valueOf(color(if (v?.muted == true) R.color.coral else R.color.text)) }
 
         // the banner: pair again, or it isn't answering
         when {
@@ -795,8 +794,8 @@ class TvActivity : AppCompatActivity() {
         if (text == null) return
         snack?.dismiss()
         snack = Snackbar.make(b.root, text, Snackbar.LENGTH_SHORT).apply {
-            setBackgroundTint(color(R.color.r_card_2))
-            setTextColor(color(if (bad) R.color.r_coral else R.color.r_text))
+            setBackgroundTint(color(R.color.card_2))
+            setTextColor(color(if (bad) R.color.coral else R.color.text))
             show()
         }
     }
