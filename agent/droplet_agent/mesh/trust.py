@@ -162,6 +162,7 @@ class TrustList:
         self._lock = threading.RLock()
         self._peers: dict[str, dict] = {}
         self.on_change = None   # called (no arguments) after the set of trusted certificates changes
+        self.on_saved = None    # called (no arguments, under the lock: keep it quick) after every save
         self._pending_change = False
         self._load()
 
@@ -206,6 +207,8 @@ class TrustList:
             f.write("\n")
         os.chmod(tmp, 0o600)
         tmp.replace(self.path)
+        if self.on_saved:
+            self.on_saved()
 
     def _changed(self, certs_changed: bool):
         self._save()
