@@ -44,6 +44,13 @@ fun hostPort(host: String, port: Int): String = if (':' in host) "[$host]:$port"
 object Discovery {
     const val SERVICE_TYPE = "_droplet._tcp"
 
+    /** A resolve that hasn't answered by then is treated as failed. */
+    private const val RESOLVE_TIMEOUT_MS = 3_000L
+    /** Wait before asking again about a service that failed. */
+    private const val RETRY_MS = 1_000L
+    /** Tries per service, the first included. */
+    private const val MAX_TRIES = 4
+
     // --- the TXT records -----------------------------------------------------------
 
     /**
@@ -165,6 +172,8 @@ object Discovery {
         // before Android 14: one resolve at a time
         private val queue = ArrayDeque<NsdServiceInfo>()
         private var resolving = false
+        // resolves tried per service: a failed or silent resolve is tried again a few times
+        private val attempts = HashMap<String, Int>()
         // Android 14+: one callback per service
         private val callbacks = HashMap<String, NsdManager.ServiceInfoCallback>()
 
@@ -213,8 +222,8 @@ object Discovery {
         override fun onServiceFound(info: NsdServiceInfo) {
             synchronized(lock) {
                 if (stopped) return
-                if (Build.VERSION.SDK_INT >= 34) watch(info) else {
-                    queue.addLast(info)
+                if (Build.VERSION.SDK_INT >= 34) watch(info, 0) else {
+                    if (queue.none { it.serviceName == info.serviceName }) queue.addLast(info)
                     if (!resolving) resolveNext()
                 }
             }
@@ -240,12 +249,14 @@ object Discovery {
         }
 
         @RequiresApi(34)
-        private fun watch(info: NsdServiceInfo) {
+        private fun watch(info: NsdServiceInfo, tries: Int) {
             val key = info.serviceName
             if (key in callbacks) return
             val cb = object : NsdManager.ServiceInfoCallback {
                 override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
                     synchronized(lock) { callbacks.remove(key) }
+                    // the daemon was busy or restarting: try again shortly, a few times
+                    if (tries < MAX_TRIES) main.postDelayed({ synchronized(lock) { if (!stopped) watch(info, tries + 1) } }, RETRY_MS)
                 }
 
                 override fun onServiceUpdated(updated: NsdServiceInfo) {
@@ -264,6 +275,7 @@ object Discovery {
                 nsd.registerServiceInfoCallback(info, mainExecutor, cb)
             } catch (e: Exception) {
                 callbacks.remove(key)
+                if (tries < MAX_TRIES) main.postDelayed({ synchronized(lock) { if (!stopped) watch(info, tries + 1) } }, RETRY_MS)
             }
         }
 
@@ -276,38 +288,77 @@ object Discovery {
                 return
             }
             resolving = true
+            val resolver = Resolver(next, busyRetries = 3)
             try {
                 @Suppress("DEPRECATION")
-                nsd.resolveService(next, Resolver(next, retries = 3))
+                nsd.resolveService(next, resolver)
+                // some Android builds never answer a resolve: don't let one silent TV block the rest
+                main.postDelayed({ resolver.giveUp() }, RESOLVE_TIMEOUT_MS)
             } catch (e: Exception) {
-                resolveNext()
+                resolver.finish(retry = true)
             }
         }
 
-        private inner class Resolver(private val info: NsdServiceInfo, private val retries: Int) : NsdManager.ResolveListener {
+        /** Tries [info] again later, up to [MAX_TRIES] times in all. */
+        private fun retryLater(info: NsdServiceInfo) {
+            val n = (attempts[info.serviceName] ?: 0) + 1
+            attempts[info.serviceName] = n
+            if (n >= MAX_TRIES) return
+            main.postDelayed({
+                synchronized(lock) {
+                    if (stopped || queue.any { it.serviceName == info.serviceName }) return@synchronized
+                    queue.addLast(info)
+                    if (!resolving) resolveNext()
+                }
+            }, RETRY_MS)
+        }
+
+        private inner class Resolver(private val info: NsdServiceInfo, private val busyRetries: Int) : NsdManager.ResolveListener {
+            // set once this resolve stops holding the queue (answered, failed or timed out)
+            private var done = false
+
+            /** Releases the queue for the next service, once. Call with [lock] held. */
+            fun finish(retry: Boolean) {
+                if (done) return
+                done = true
+                if (retry) retryLater(info)
+                resolveNext()
+            }
+
+            fun giveUp() = synchronized(lock) { finish(retry = true) }
+
             override fun onServiceResolved(resolved: NsdServiceInfo) {
+                // record even a late answer: it's still the TV's address
                 @Suppress("DEPRECATION")
                 record(resolved, resolved.host?.let { bestAddress(listOf(it)) })
-                synchronized(lock) { resolveNext() }
+                synchronized(lock) { finish(retry = false) }
             }
 
             override fun onResolveFailed(failed: NsdServiceInfo?, errorCode: Int) {
                 // another resolve (maybe another app's, through the same daemon) is running: try again shortly
-                if (errorCode == NsdManager.FAILURE_ALREADY_ACTIVE && retries > 0) {
+                if (errorCode == NsdManager.FAILURE_ALREADY_ACTIVE && busyRetries > 0) {
                     main.postDelayed({
                         synchronized(lock) {
-                            if (stopped) return@synchronized
+                            if (stopped || done) return@synchronized
+                            val again = Resolver(info, busyRetries - 1)
+                            swap(again)
                             try {
                                 @Suppress("DEPRECATION")
-                                nsd.resolveService(info, Resolver(info, retries - 1))
+                                nsd.resolveService(info, again)
                             } catch (e: Exception) {
-                                resolveNext()
+                                again.finish(retry = true)
                             }
                         }
                     }, 200)
                     return
                 }
-                synchronized(lock) { resolveNext() }
+                synchronized(lock) { finish(retry = true) }
+            }
+
+            /** Hands the queue over to [next], the same service asked again. */
+            private fun swap(next: Resolver) {
+                done = true
+                main.postDelayed({ next.giveUp() }, RESOLVE_TIMEOUT_MS)
             }
         }
     }
