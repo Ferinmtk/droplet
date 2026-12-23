@@ -453,7 +453,7 @@
     <string name="mesh_unpaired_untold">Unpaired %1$s. It wasn\'t reachable, so it still lists this phone until it\'s unpaired there too.</string>
     <string name="mesh_failed">Couldn\'t: %1$s</string>
     <string name="mesh_chat_hint">Message</string>
-    <string name="mesh_chat_send">Send</string>
+    <string name="mesh_chat_send">Drop</string>
     <string name="mesh_chat_empty">No messages with %1$s yet.</string>
     <string name="mesh_chat_waiting">waiting: %1$s</string>
     <string name="mesh_chat_sending">sending…</string>
@@ -649,7 +649,7 @@
     <string name="home_tile_bt_sub">Over Bluetooth</string>
     <string name="home_tile_hub">Hub</string>
     <string name="home_tile_hub_on">%1$s · connected</string>
-    <string name="home_received">Received</string>
+    <string name="home_received">Just dropped in</string>
     <string name="home_received_from">from %1$s · %2$s</string>
     <string name="home_share_file">Share</string>
     <string name="home_open_in_files">Open it from the Files app: %1$s</string>
@@ -659,7 +659,8 @@
     <string name="hub_back_home">Back to droplet\'s home</string>
 
     <!-- pairing (PeersActivity) -->
-    <string name="pair_title">Pair a device</string>
+    <string name="pair_title">Who\'s nearby?</string>
+    <string name="pond_this_phone">This phone</string>
     <string name="pair_iphone">Pair an iPhone</string>
     <string name="pair_iphone_title">Pair an iPhone</string>
     <string name="pair_iphone_close">Close</string>

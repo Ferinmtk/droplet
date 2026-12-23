@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- an icon tile: the pebble in soft lavender -->
+<drawable xmlns:android="http://schemas.android.com/apk/res/android" class="dev.droplet.app.PebbleDrawable"
+    android:color="@color/pebble" />

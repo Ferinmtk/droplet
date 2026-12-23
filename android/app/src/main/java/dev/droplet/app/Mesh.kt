@@ -852,7 +852,7 @@ object Mesh {
 
     @SuppressLint("MissingPermission")
     private fun notify(tag: String, b: NotificationCompat.Builder) {
-        if (Notifs.allowed(app)) NotificationManagerCompat.from(app).notify(tag, 0, b.setColor(0xFF38BDF8.toInt()).build())
+        if (Notifs.allowed(app)) NotificationManagerCompat.from(app).notify(tag, 0, b.setColor(0xFF7C3AED.toInt()).build())
     }
 
     private fun activity(intent: Intent, code: Int): PendingIntent =

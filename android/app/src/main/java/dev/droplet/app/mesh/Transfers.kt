@@ -14,7 +14,7 @@ import java.util.ArrayDeque
  * stops one by its id (an offer's id, which is also the outbox job's).
  *
  * A finished transfer is kept for a little while ([KEEP_MS]), so a screen
- * that looks a moment later still sees "Sent" or "Cancelled".
+ * that looks a moment later still sees "Dropped in" or "Cancelled".
  */
 class Transfers(private val clock: () -> Long = { System.nanoTime() / 1_000_000 }) {
     /** One transfer as screens see it. [rate] in bytes a second and [eta] in seconds: null when unknown or stalled. */
@@ -128,6 +128,9 @@ class Transfers(private val clock: () -> Long = { System.nanoTime() / 1_000_000 
             return ""
         }
 
+        /** A file that reached the other device. */
+        const val DROPPED_IN = "Dropped in ✓"
+
         /** "12 s left", "3 min left", "1 h 5 min left". */
         fun etaText(seconds: Long?): String {
             if (seconds == null || seconds < 0) return ""
@@ -139,7 +142,7 @@ class Transfers(private val clock: () -> Long = { System.nanoTime() / 1_000_000 
 
         /** One transfer, in a line: "45% · 12 s left · 3.2 MB/s", or how it ended. */
         fun progressText(t: View): String = when (t.state) {
-            DONE -> if (t.dir == "out") "Sent" else "Received"
+            DONE -> if (t.dir == "out") DROPPED_IN else "Received"
             CANCELLED -> if (!t.error.isNullOrEmpty() && t.error != CANCELLED_HERE) "Cancelled: ${t.error}" else "Cancelled"
             FAILED -> "Failed: ${t.error?.ifEmpty { null } ?: "it stopped"}"
             WAITING -> "Stopped at ${t.percent}%: it carries on when it can"

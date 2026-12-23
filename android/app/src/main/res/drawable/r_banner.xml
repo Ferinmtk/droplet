@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- attention (the web app's coral): a hub whose identity changed -->
+<!-- attention: a hub whose identity changed, a problem to fix -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/r_coral_soft" />
-    <stroke android:width="1dp" android:color="@color/r_coral" />
-    <corners android:radius="16dp" />
+    <solid android:color="@color/coral_soft" />
+    <stroke android:width="1dp" android:color="@color/coral" />
+    <corners android:radius="24dp" />
 </shape>

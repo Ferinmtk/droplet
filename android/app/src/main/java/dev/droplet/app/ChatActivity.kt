@@ -108,13 +108,15 @@ class ChatActivity : AppCompatActivity() {
             maxWidth = resources.displayMetrics.widthPixels * 4 / 5
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             setTextIsSelectable(true)
-            setPadding(pad, pad * 3 / 4, pad, pad * 3 / 4)
-            setBackgroundResource(if (mine) R.drawable.bubble_mine else R.drawable.card_bg)
+            setPadding(pad * 7 / 5, pad, pad * 7 / 5, pad)
+            setBackgroundResource(if (mine) R.drawable.bubble_mine else R.drawable.bubble_theirs)
+            // white on the purple, always; a message still waiting is a little faded
             setTextColor(ContextCompat.getColor(this@ChatActivity, when {
+                mine -> R.color.on_primary
                 dim -> R.color.dim
-                mine -> android.R.color.white
                 else -> R.color.text
             }))
+            if (mine && dim) alpha = 0.7f
             textSize = 15f
         })
         if (url != null) box.addView(com.google.android.material.button.MaterialButton(this,
@@ -131,7 +133,8 @@ class ChatActivity : AppCompatActivity() {
         if (meta != null) box.addView(TextView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             this.text = meta
-            textSize = 11f
+            textSize = 12f
+            setPadding(pad / 2, pad / 3, pad / 2, 0)
             setTextColor(ContextCompat.getColor(this@ChatActivity, R.color.dim))
         })
         return box

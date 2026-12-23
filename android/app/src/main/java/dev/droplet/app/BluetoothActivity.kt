@@ -25,8 +25,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -98,7 +96,7 @@ class BluetoothActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        edgeToEdge()
         super.onCreate(savedInstanceState)
         b = ActivityBluetoothBinding.inflate(layoutInflater)
         setContentView(b.root)
@@ -300,7 +298,7 @@ class BluetoothActivity : AppCompatActivity() {
         if (hosts.isEmpty()) {
             val empty = TextView(this).apply {
                 setText(R.string.bt_paired_none)
-                setTextColor(ContextCompat.getColor(context, R.color.r_dim))
+                setTextColor(ContextCompat.getColor(context, R.color.dim))
                 textSize = 14f
                 val pad = (16 * resources.displayMetrics.density).toInt()
                 setPadding(pad, pad / 2, pad, pad / 2)
@@ -444,7 +442,7 @@ class BluetoothActivity : AppCompatActivity() {
         haptic?.let { b.pad.performHapticFeedback(it) }
         main.removeCallbacks(hideMode)
         b.padMode.setText(text)
-        b.padMode.setTextColor(ContextCompat.getColor(this, if (hold) R.color.r_coral else R.color.r_accent))
+        b.padMode.setTextColor(ContextCompat.getColor(this, if (hold) R.color.coral else R.color.accent))
         b.padMode.visibility = View.VISIBLE
         if (!hold) main.postDelayed(hideMode, 900)
     }
@@ -561,8 +559,8 @@ class BluetoothActivity : AppCompatActivity() {
         }
 
     private fun accent(btn: MaterialButton) {
-        btn.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.r_accent))
-        btn.setTextColor(ContextCompat.getColor(this, R.color.r_on_accent))
+        btn.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.primary))
+        btn.setTextColor(ContextCompat.getColor(this, R.color.on_primary))
         btn.strokeWidth = 0
     }
 
@@ -604,9 +602,9 @@ class BluetoothActivity : AppCompatActivity() {
         MODS.indices.forEach { i ->
             val btn = modButtons[i] ?: return@forEach
             val (bg, fg, stroke) = when (modState[i]) {
-                2 -> Triple(R.color.r_accent, R.color.r_on_accent, R.color.r_accent)
-                1 -> Triple(R.color.r_accent_soft, R.color.r_accent, R.color.r_accent)
-                else -> Triple(R.color.r_card_2, R.color.r_text, R.color.r_line_2)
+                2 -> Triple(R.color.primary, R.color.on_primary, R.color.primary)
+                1 -> Triple(R.color.accent_soft, R.color.accent, R.color.accent)
+                else -> Triple(R.color.card_2, R.color.text, R.color.border)
             }
             btn.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, bg))
             btn.setTextColor(ContextCompat.getColor(this, fg))
@@ -707,7 +705,7 @@ class BluetoothActivity : AppCompatActivity() {
         main.removeCallbacks(clearStatus)
         b.status.text = text
         b.status.visibility = if (text != null) View.VISIBLE else View.GONE
-        b.status.setTextColor(ContextCompat.getColor(this, if (bad) R.color.r_coral else R.color.r_dim))
+        b.status.setTextColor(ContextCompat.getColor(this, if (bad) R.color.coral else R.color.dim))
         if (text != null) main.postDelayed(clearStatus, 5_000)
     }
 

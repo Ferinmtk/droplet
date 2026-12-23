@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the touchpad's hint sits on the keys: a dark pill keeps it readable -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#D90A0A0D" />
+    <corners android:radius="16dp" />
+</shape>

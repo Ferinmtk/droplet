@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a device ticked to send to: the card with a purple edge -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/card" />
+    <stroke android:width="2dp" android:color="@color/primary" />
+    <corners android:radius="24dp" />
+</shape>

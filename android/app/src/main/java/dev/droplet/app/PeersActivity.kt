@@ -11,8 +11,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -50,7 +48,7 @@ class PeersActivity : AppCompatActivity() {
     private var answering: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        edgeToEdge()
         super.onCreate(savedInstanceState)
         b = ActivityPeersBinding.inflate(layoutInflater)
         setContentView(b.root)
@@ -122,7 +120,11 @@ class PeersActivity : AppCompatActivity() {
         b.panelList.visibility = if (p == Panel.LIST) View.VISIBLE else View.GONE
         b.panelCode.visibility = if (p == Panel.CODE) View.VISIBLE else View.GONE
         b.panelDone.visibility = if (p == Panel.DONE) View.VISIBLE else View.GONE
-        b.title.setText(if (p == Panel.DONE) R.string.pair_done_eyebrow else R.string.pair_title)
+        b.title.setText(when (p) {
+            Panel.DONE -> R.string.pair_done_eyebrow
+            Panel.CODE -> R.string.pair_check_eyebrow
+            else -> R.string.pair_title
+        })
         b.root.scrollTo(0, 0)
         render()
     }
@@ -140,6 +142,7 @@ class PeersActivity : AppCompatActivity() {
         }
         b.pairAddress.isEnabled = n != null
         b.spinner.visibility = if (n != null || s.status == Mesh.Status.STARTING) View.VISIBLE else View.GONE
+        b.pond.searching = b.spinner.visibility == View.VISIBLE
 
         val waiting = n?.incoming?.waiting().orEmpty()
         b.asking.removeAllViews()
@@ -171,6 +174,7 @@ class PeersActivity : AppCompatActivity() {
         v.findViewById<ImageView>(R.id.icon).setImageResource(icon)
         v.findViewById<TextView>(R.id.verb).text = verb
         v.setOnClickListener { onClick() }
+        Motion.bob(v.findViewById(R.id.icon_bg), (b.nearby.childCount % 3) * 600L)
         return v
     }
 
@@ -289,7 +293,10 @@ class PeersActivity : AppCompatActivity() {
         b.codeHelp.text = getString(R.string.pair_check_out, og.peerName)
         b.codeYes.visibility = View.VISIBLE
         b.codeYes.setText(R.string.pair_they_match)
-        b.codeYes.setOnClickListener { askRelation(og.peerName) { relation -> if (outgoing === og) confirmOutgoing(og, relation) } }
+        b.codeYes.setOnClickListener {
+            it.confirmTap()
+            askRelation(og.peerName) { relation -> if (outgoing === og) confirmOutgoing(og, relation) }
+        }
         b.codeNo.setText(R.string.pair_no_match)
         if (og.peerOs.isNotEmpty()) b.doneIcon.setImageResource(iconFor(og.peerOs))
     }
@@ -359,6 +366,7 @@ class PeersActivity : AppCompatActivity() {
         b.codeYes.visibility = View.VISIBLE
         b.codeYes.setText(R.string.pair_they_match)
         b.codeYes.setOnClickListener {
+            it.confirmTap()
             askRelation(r.name) { relation ->
                 if (incoming !== r) return@askRelation
                 incoming = null
