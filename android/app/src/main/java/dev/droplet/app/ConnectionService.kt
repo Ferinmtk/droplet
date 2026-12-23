@@ -243,7 +243,7 @@ class ConnectionService : Service() {
             .setSmallIcon(R.drawable.ic_drop)
             .setContentTitle(title)
             .setContentText(text)
-            .setColor(0xFF38BDF8.toInt())
+            .setColor(0xFF7C3AED.toInt())
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setContentIntent(Notifs.openApp(this, path, key.hashCode()))
