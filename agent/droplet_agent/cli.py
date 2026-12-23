@@ -806,6 +806,11 @@ def cmd_text(args) -> int:
 
 
 def cmd_send_file(args) -> int:
+    if args.notify:
+        # from the file manager's menu: no terminal, so desktop notifications say how it went
+        from . import filemenu
+        to = list(args.to or [])
+        return filemenu.send_from_menu(to, args.all, list(args.args))
     got = _split_targets(args, list(args.args), "files", 1)
     if got is None:
         return _usage("send-file <device>[,<device>…] <file>…   (or --to <device> … <file>…, or --all <file>…)")
@@ -975,6 +980,10 @@ def cmd_app(args) -> int:
     from . import app
     if not app.available():
         print(app.missing_text(), file=sys.stderr)
+        if not sys.stdout.isatty():
+            # from a menu: nobody sees stderr
+            from .mesh.desktop import Desktop
+            Desktop(dry_run=False).notify("Droplet's window can't open", app.missing_text())
         return 1
     return app.run((["--page", args.page] if args.page else []) + (["--demo"] if args.demo else []))
 
@@ -1532,6 +1541,8 @@ def cmd_uninstall(args) -> int:
         env.run(["systemctl", "--user", "disable", "--now", SERVICE], timeout=30)
     tray.stop_running()
     tray.remove_launcher()
+    from . import filemenu
+    filemenu.remove_all()   # Send with Droplet in the file managers' menus
     for t in targets:
         try:
             if t.is_symlink() or t.is_file():
@@ -1665,6 +1676,9 @@ def main(argv=None) -> int:
                                     "away) or refused. A terminal shows how far it has got.")
     sf.add_argument("args", nargs="+", metavar="device/file")
     several(sf, "files")
+    sf.add_argument("--notify", action="store_true",
+                    help="say how it went in desktop notifications instead (what the file manager's "
+                         "Send with Droplet menu uses)")
     sf.set_defaults(func=cmd_send_file)
     ol = sub.add_parser("open-link", help="open a web link on another device",
                         description="droplet-agent open-link <device>[,<device>…] <url>. It opens in the browser "

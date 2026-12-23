@@ -97,6 +97,14 @@ over mDNS (`_droplet-peer._tcp`).
 | `droplet-agent send beta '{"t":"input","ev":[{"k":"key","key":"ArrowRight"}]}'` | one `input`, `media` or `cmd` message (docs/remote.md) |
 
 Each says how it went: directly over the LAN, or directly over Tailscale.
+
+**From the file manager** (Linux): right-click files and pick **Send with
+Droplet**, then a device (or **All my devices**). It's there in Dolphin
+(KDE), Files (GNOME), Nemo (Cinnamon) and Caja (MATE; in the last three it's
+under Scripts). The agent keeps the list to your paired devices that take
+files. A notification says when the files are on their way and when
+they've arrived. `"file_manager_menus": false` in the config takes it out.
+
 When the other device can't be reached (it's off, say), chat and files
 wait in the **outbox** (`~/.local/share/droplet-agent/mesh/outbox.json`)
 and go out as soon as the device is back, in order. A file waits
@@ -400,7 +408,7 @@ Then switch Python off under Privacy & Security if you like.
 | `droplet-agent app` | open [Droplet's window](#droplets-window) (`--page` opens it on a page: `devices`, `pair`, `messages`, `received`, `settings`, or `rename`, which asks for this computer's new name), or bring it to the front |
 | `droplet-agent open` | what Droplet in the app menu runs: starts the tray if it isn't running, and opens the window (without PySide6, says where the tray is). `--install` only adds Droplet to the app menu |
 | `droplet-agent tray` | droplet in the system tray: see [the tray](#the-tray). `--autostart` / `--no-autostart` |
-| `droplet-agent uninstall` | stop the service and the tray, and remove the agent, its settings, the service file and the tray's autostart entry |
+| `droplet-agent uninstall` | stop the service and the tray. Remove the agent, its settings, the service file, the tray's autostart entry and Send with Droplet in the file managers |
 
 Logs: `journalctl --user -u droplet-agent -f` (on a Mac: `~/Library/Logs/droplet-agent.log`).
 
@@ -479,6 +487,7 @@ acceleration to the virtual mouse.
   "clipboard_max_bytes": 262144,
   "mesh": {"enabled": true, "port": null, "downloads": null, "max_rate": 0, "announce": true,
            "phone_notifications": true},
+  "file_manager_menus": true,
   "iphone": {"enabled": true, "port": null, "app_url": "https://droplet.noxeratech.com/app/"}
 }
 ```
@@ -501,6 +510,8 @@ acceleration to the virtual mouse.
   `announce: false` stops announcing over mDNS (peers then need its address).
   `phone_notifications: false` stops showing a paired phone's notifications
   here, and tells the phone not to send them (the `notify` cap goes).
+- **file_manager_menus**: `false` takes **Send with Droplet** out of the file
+  managers' right-click menus (Linux). The agent removes its files within a minute.
 - **iphone**: [the iPhone link](#an-iphone-experimental). `enabled: false`
   turns it off (and takes **Pair an iPhone** out of the tray). `port`: its UDP
   port (`null`: the mesh's port number). `app_url`: the web app its QR code opens.
