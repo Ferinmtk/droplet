@@ -241,8 +241,13 @@ class TouchpadGestures(
 }
 
 /**
- * The touchpad surface: every touch on it (and on its hint) goes to
- * [gestures], and the screen around it doesn't scroll or steal them.
+ * The touchpad surface: every touch on it (and on its hint) goes to [gestures], and the
+ * screen around it doesn't scroll or steal them.
+ *
+ * Under the touches it draws droplet's key field ([PadKeys]): black keys on a near black
+ * pad that rise, grow, tilt and glow teal around the finger, lag a little like springs,
+ * leave a short fading trail, and send a ring outward on a tap. That is only something to
+ * see: what reaches the computer is [gestures]' alone, exactly as without it.
  */
 class TouchpadView @JvmOverloads constructor(
     context: android.content.Context,
@@ -250,16 +255,278 @@ class TouchpadView @JvmOverloads constructor(
 ) : android.widget.FrameLayout(context, attrs) {
     var gestures: TouchpadGestures? = null
 
+    private val keys = PadKeys(resources.displayMetrics.density)
+    private val still = context.motionOff()
+    private var downAt = 0L
+    private var downX = 0f
+    private var downY = 0f
+    private var lastFrame = 0L
+
+    init {
+        setWillNotDraw(false)
+        clipToOutline = true
+    }
+
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = gestures != null
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val g = gestures ?: return super.onTouchEvent(event)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
         g.onTouch(event)
+        light(event)
         if (event.actionMasked == MotionEvent.ACTION_UP) performClick()
         return true
     }
 
+    /** Moves the glow with the first finger; a quick tap sends a ring out. */
+    private fun light(e: MotionEvent) {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downAt = e.eventTime
+                downX = e.x
+                downY = e.y
+                keys.touch(e.x, e.y, jump = true)
+            }
+            MotionEvent.ACTION_MOVE -> keys.touch(e.getX(0), e.getY(0), jump = false)
+            MotionEvent.ACTION_UP -> {
+                val d = hypot(e.x - downX, e.y - downY) / resources.displayMetrics.density
+                if (!still && e.eventTime - downAt < TouchpadGestures.TAP_MS && d < TouchpadGestures.SLOP_DP) {
+                    keys.wave(e.x, e.y, android.os.SystemClock.uptimeMillis())
+                }
+                keys.lift()
+            }
+            MotionEvent.ACTION_CANCEL -> keys.lift()
+        }
+        invalidate()
+    }
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        val now = android.os.SystemClock.uptimeMillis()
+        val dt = if (lastFrame == 0L) 0.016f else ((now - lastFrame) / 1000f).coerceIn(0f, 0.05f)
+        lastFrame = now
+        val moving = keys.draw(canvas, width, height, now, dt, still)
+        if (moving) postInvalidateOnAnimation() else lastFrame = 0L
+    }
+
     // accessibility: a tap on the pad is a click
     override fun performClick(): Boolean = super.performClick()
+}
+
+/**
+ * The touchpad's key field, after the design's reference (tp_core.js, tpStep): a grid of
+ * keys about 22dp square, 26.5dp apart. Each frame a key's level follows how close the
+ * finger is (and the tap ring), and falls back slowly, which leaves the trail.
+ */
+class PadKeys(private val density: Float) {
+    private var fx = 0f
+    private var fy = 0f
+    private var tx = 0f
+    private var ty = 0f
+    private var down = false
+    private var waveX = 0f
+    private var waveY = 0f
+    private var waveAt = -1L
+    private var lev = FloatArray(0)
+    private var cols = 0
+    private var rows = 0
+    private var ox = 0f
+    private var oy = 0f
+    private var order = IntArray(0)
+
+    private val keyPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val edgePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val shadowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val glowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val rect = android.graphics.RectF()
+    private val camera = android.graphics.Camera()
+    private val matrix = android.graphics.Matrix()
+
+    fun touch(x: Float, y: Float, jump: Boolean) {
+        tx = x
+        ty = y
+        if (jump || !down) {
+            fx = x
+            fy = y
+        }
+        down = true
+    }
+
+    fun lift() {
+        down = false
+    }
+
+    fun wave(x: Float, y: Float, now: Long) {
+        waveX = x
+        waveY = y
+        waveAt = now
+    }
+
+    private fun layout(w: Int, h: Int) {
+        val pitch = PITCH * density
+        val c = max(1, ((w - 2 * MARGIN * density + (pitch - KEY * density)) / pitch).toInt())
+        val r = max(1, ((h - 2 * MARGIN * density + (pitch - KEY * density)) / pitch).toInt())
+        if (c == cols && r == rows) return
+        cols = c
+        rows = r
+        lev = FloatArray(c * r)
+        order = IntArray(c * r)
+        ox = (w - (c - 1) * pitch) / 2f
+        oy = (h - (r - 1) * pitch) / 2f
+    }
+
+    /** Draws the keys; true while something is still moving (the caller asks for another frame). */
+    fun draw(canvas: android.graphics.Canvas, w: Int, h: Int, now: Long, dt: Float, still: Boolean): Boolean {
+        if (w == 0 || h == 0) return false
+        layout(w, h)
+        val pitch = PITCH * density
+        val reach = REACH * density
+        val pressReach = PRESS * density
+        if (still) {
+            fx = tx
+            fy = ty
+        } else {
+            val k = kotlin.math.min(1f, dt * 10f)
+            fx += (tx - fx) * k
+            fy += (ty - fy) * k
+        }
+        var waveAge = if (waveAt >= 0) now - waveAt else -1L
+        if (waveAge > WAVE_MS) {
+            waveAt = -1L
+            waveAge = -1L
+        }
+        var active = 0
+        var moving = down && (kotlin.math.abs(tx - fx) > 0.5f || kotlin.math.abs(ty - fy) > 0.5f)
+        for (i in lev.indices) {
+            val cx = ox + (i % cols) * pitch
+            val cy = oy + (i / cols) * pitch
+            var e = 0f
+            if (down) {
+                val d = hypot(cx - fx, cy - fy)
+                val k = max(0f, 1f - d / reach)
+                e = k * k * (3 - 2 * k)
+            }
+            if (waveAge >= 0) {
+                val rr = waveAge * 0.42f * density
+                val wv = max(0f, 1f - kotlin.math.abs(hypot(cx - waveX, cy - waveY) - rr) / (24 * density)) * (1f - waveAge / WAVE_MS.toFloat())
+                e = max(e, wv * 0.75f)
+            }
+            lev[i] = if (still) e else max(e, lev[i] - dt * 1.8f)
+            if (lev[i] > 0.004f) {
+                order[active++] = i
+                if (lev[i] > e) moving = true
+            }
+        }
+        if (waveAge >= 0) moving = true
+
+        // the resting keys first, then the lit ones from dim to bright so the brightest sit on top
+        for (i in lev.indices) if (lev[i] <= 0.004f) key(canvas, i, 0f, pitch, pressReach, still)
+        sortByLevel(active)
+        for (j in 0 until active) {
+            val i = order[j]
+            key(canvas, i, lev[i], pitch, pressReach, still)
+        }
+        return moving
+    }
+
+    private fun sortByLevel(n: Int) {
+        for (a in 1 until n) {
+            val v = order[a]
+            var b = a - 1
+            while (b >= 0 && lev[order[b]] > lev[v]) {
+                order[b + 1] = order[b]
+                b--
+            }
+            order[b + 1] = v
+        }
+    }
+
+    private fun key(canvas: android.graphics.Canvas, i: Int, level: Float, pitch: Float, pressReach: Float, still: Boolean) {
+        val cx = ox + (i % cols) * pitch
+        val cy = oy + (i / cols) * pitch
+        val dx = cx - fx
+        val dy = cy - fy
+        val d = hypot(dx, dy)
+        val press = if (down && d < pressReach) 1f - d / pressReach else 0f
+        val half = KEY * density / 2f
+        val radius = 6f * density
+        val lift = if (still) 0f else (level * 8f - press * 3f) * density
+        val scale = if (still) 1f else 1f + level * 0.22f - press * 0.08f
+        val m = level * 0.95f
+        val r = (30 + (45 - 30) * m).toInt()
+        val g = (30 + (212 - 30) * m).toInt()
+        val b = (36 + (191 - 36) * m).toInt()
+        val bump = (16 + 30 * level).toInt()
+
+        canvas.save()
+        canvas.translate(cx, cy - lift)
+        if (level > 0.004f && !still) {
+            val nx = (dx / (REACH * density)).coerceIn(-1f, 1f)
+            val ny = (dy / (REACH * density)).coerceIn(-1f, 1f)
+            camera.save()
+            camera.rotateX(ny * level * 24f)
+            camera.rotateY(nx * level * 24f)
+            camera.getMatrix(matrix)
+            camera.restore()
+            canvas.concat(matrix)
+        }
+        canvas.scale(scale, scale)
+
+        if (level > 0.02f) {
+            // the teal glow around a lit key
+            val gr = half + level * 22f * density
+            glowPaint.shader = android.graphics.RadialGradient(0f, 0f, gr,
+                intArrayOf(android.graphics.Color.argb((level * 0.6f * 255).toInt(), 45, 212, 191), android.graphics.Color.argb(0, 45, 212, 191)),
+                floatArrayOf(0.45f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawCircle(0f, 0f, gr, glowPaint)
+        }
+        // its shadow, longer as it rises
+        shadowPaint.color = android.graphics.Color.argb(140, 0, 0, 0)
+        val drop = (1f + level * 6f) * density
+        rect.set(-half, -half + drop, half, half + drop)
+        canvas.drawRoundRect(rect, radius, radius, shadowPaint)
+        // the key, a shade lighter at the top
+        rect.set(-half, -half, half, half)
+        keyPaint.shader = if (level <= 0.004f) restShader(half) else gradient(half, r, g, b, bump)
+        canvas.drawRoundRect(rect, radius, radius, keyPaint)
+        // the bottom edge, a little darker
+        edgePaint.color = android.graphics.Color.argb(115, 0, 0, 0)
+        rect.set(-half + radius * 0.6f, half - 2 * density, half - radius * 0.6f, half)
+        canvas.drawRect(rect, edgePaint)
+        // a faint highlight along the top edge
+        edgePaint.color = android.graphics.Color.argb(((0.07f + 0.35f * level) * 255).toInt(), 255, 255, 255)
+        rect.set(-half + radius * 0.6f, -half, half - radius * 0.6f, -half + density)
+        canvas.drawRect(rect, edgePaint)
+        canvas.restore()
+    }
+
+    private var rest: android.graphics.Shader? = null
+    private var restHalf = 0f
+
+    /** The resting keys all share one gradient. */
+    private fun restShader(half: Float): android.graphics.Shader {
+        rest?.takeIf { restHalf == half }?.let { return it }
+        return gradient(half, 30, 30, 36, 16).also {
+            rest = it
+            restHalf = half
+        }
+    }
+
+    private fun gradient(half: Float, r: Int, g: Int, b: Int, bump: Int) = android.graphics.LinearGradient(
+        0f, -half, 0f, half,
+        android.graphics.Color.rgb(kotlin.math.min(255, r + bump), kotlin.math.min(255, g + bump), kotlin.math.min(255, b + bump + 2)),
+        android.graphics.Color.rgb(r, g, b),
+        android.graphics.Shader.TileMode.CLAMP,
+    )
+
+    companion object {
+        const val PITCH = 26.5f
+        const val KEY = 22.5f
+        const val MARGIN = 12f
+        /** How far (dp) from the finger keys still light up. */
+        const val REACH = 92f
+        /** Keys this close (dp) to a finger that is down are pressed in. */
+        const val PRESS = 34f
+        const val WAVE_MS = 900L
+    }
 }

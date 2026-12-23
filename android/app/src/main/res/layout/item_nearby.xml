@@ -13,17 +13,18 @@
     android:paddingVertical="12dp">
 
     <FrameLayout
-        android:layout_width="46dp"
-        android:layout_height="46dp"
-        android:background="@drawable/r_icon_bg">
+        android:id="@+id/icon_bg"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/pebble">
 
         <ImageView
             android:id="@+id/icon"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
             android:layout_gravity="center"
             android:contentDescription="@null"
-            android:tint="@color/accent"
+            android:tint="@color/pebble_icon"
             tools:ignore="UseAppTint"
             tools:src="@drawable/ic_laptop" />
     </FrameLayout>
@@ -42,7 +43,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/text"
-            android:textSize="17sp"
+            android:textSize="16sp"
             android:textStyle="bold"
             tools:text="office-pc" />
 
@@ -67,7 +68,7 @@
         android:paddingHorizontal="14dp"
         android:paddingVertical="6dp"
         android:text="@string/pair_verb"
-        android:textColor="@color/accent"
-        android:textSize="14sp"
+        android:textColor="@color/chip_text"
+        android:textSize="13sp"
         android:textStyle="bold" />
 </LinearLayout>

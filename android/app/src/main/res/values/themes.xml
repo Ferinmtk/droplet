@@ -264,6 +264,7 @@
         <item name="strokeColor">@color/border</item>
         <item name="rippleColor">@color/accent_soft</item>
         <item name="iconTint">@color/r_tab_text</item>
+        <item name="cornerRadius">22dp</item>
     </style>
 
     <!-- the TV remote's round keys: an icon in a circle -->

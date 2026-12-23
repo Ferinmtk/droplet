@@ -120,7 +120,11 @@ class PeersActivity : AppCompatActivity() {
         b.panelList.visibility = if (p == Panel.LIST) View.VISIBLE else View.GONE
         b.panelCode.visibility = if (p == Panel.CODE) View.VISIBLE else View.GONE
         b.panelDone.visibility = if (p == Panel.DONE) View.VISIBLE else View.GONE
-        b.title.setText(if (p == Panel.DONE) R.string.pair_done_eyebrow else R.string.pair_title)
+        b.title.setText(when (p) {
+            Panel.DONE -> R.string.pair_done_eyebrow
+            Panel.CODE -> R.string.pair_check_eyebrow
+            else -> R.string.pair_title
+        })
         b.root.scrollTo(0, 0)
         render()
     }
@@ -138,6 +142,7 @@ class PeersActivity : AppCompatActivity() {
         }
         b.pairAddress.isEnabled = n != null
         b.spinner.visibility = if (n != null || s.status == Mesh.Status.STARTING) View.VISIBLE else View.GONE
+        b.pond.searching = b.spinner.visibility == View.VISIBLE
 
         val waiting = n?.incoming?.waiting().orEmpty()
         b.asking.removeAllViews()
@@ -169,6 +174,7 @@ class PeersActivity : AppCompatActivity() {
         v.findViewById<ImageView>(R.id.icon).setImageResource(icon)
         v.findViewById<TextView>(R.id.verb).text = verb
         v.setOnClickListener { onClick() }
+        Motion.bob(v.findViewById(R.id.icon_bg), (b.nearby.childCount % 3) * 600L)
         return v
     }
 

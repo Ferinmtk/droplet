@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Pair a device (PeersActivity): droplet devices on this Wi-Fi, requests
-     from others, and the code both screens show. Always droplet's dark teal. -->
+     from others, and the code both screens show. Always droplet's look. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -35,15 +35,16 @@
                 android:tint="@color/text"
                 tools:ignore="UseAppTint" />
 
-            <TextView
-                android:id="@+id/title"
-                style="@style/Droplet.Teal.Title"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_weight="1"
-                android:text="@string/pair_title" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/title"
+            style="@style/Droplet.ScreenTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="4dp"
+            android:layout_marginTop="4dp"
+            android:text="@string/pair_title" />
 
         <!-- ============ what's around ============ -->
         <LinearLayout
@@ -61,6 +62,14 @@
                 android:layout_marginTop="4dp"
                 android:textSize="15sp"
                 tools:text="This phone shows up on this Wi-Fi as Redmi Note 11E Pro. Open droplet on the other device, on the same Wi-Fi, and pick it below (or pick this phone there)." />
+
+            <!-- this phone in the pond: ripples while it looks -->
+            <dev.droplet.app.PondView
+                android:id="@+id/pond"
+                android:layout_width="match_parent"
+                android:layout_height="220dp"
+                android:layout_marginTop="16dp"
+                android:importantForAccessibility="no" />
 
             <TextView
                 android:id="@+id/off"
@@ -180,12 +189,6 @@
             android:visibility="gone">
 
             <TextView
-                style="@style/Droplet.Teal.Eyebrow"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/pair_check_eyebrow" />
-
-            <TextView
                 android:id="@+id/code_title"
                 style="@style/Droplet.Teal.Title"
                 android:layout_width="match_parent"
@@ -193,19 +196,15 @@
                 android:layout_marginTop="8dp"
                 tools:text="Pair with slim?" />
 
-            <TextView
+            <dev.droplet.app.PebbleCodeView
                 android:id="@+id/code"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:background="@drawable/r_code"
-                android:fontFamily="monospace"
+                android:layout_marginTop="24dp"
+                android:fontFamily="@font/bricolage"
                 android:gravity="center"
-                android:letterSpacing="0.35"
-                android:paddingVertical="24dp"
-                android:textColor="@color/accent"
-                android:textSize="52sp"
-                android:textStyle="bold"
+                android:textColor="@color/chip_text"
+                android:textSize="36sp"
                 tools:text="4821" />
 
             <TextView
@@ -214,9 +213,9 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
                 android:gravity="center"
-                android:lineSpacingExtra="2dp"
-                android:textColor="@color/text"
-                android:textSize="17sp"
+                android:lineSpacingExtra="3dp"
+                android:textColor="@color/text_3"
+                android:textSize="15sp"
                 tools:text="Check that slim shows the same four digits." />
 
             <LinearLayout
@@ -251,8 +250,10 @@
                 style="@style/Droplet.Teal.Primary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="28dp"
-                android:text="@string/pair_they_match" />
+                android:layout_marginTop="32dp"
+                android:text="@string/pair_they_match"
+                app:icon="@drawable/ic_check"
+                app:iconGravity="textStart" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/code_no"
@@ -276,16 +277,16 @@
             <FrameLayout
                 android:layout_width="88dp"
                 android:layout_height="88dp"
-                android:background="@drawable/r_icon_bg">
+                android:background="@drawable/pebble">
 
                 <ImageView
                     android:id="@+id/done_icon"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
                     android:layout_gravity="center"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_laptop"
-                    android:tint="@color/accent"
+                    android:tint="@color/pebble_icon"
                     tools:ignore="UseAppTint" />
             </FrameLayout>
 

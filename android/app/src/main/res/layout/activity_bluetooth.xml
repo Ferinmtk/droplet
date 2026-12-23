@@ -345,15 +345,16 @@
                         android:id="@+id/pad_hint"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        android:drawablePadding="12dp"
+                        android:layout_gravity="bottom|center_horizontal"
+                        android:layout_marginBottom="14dp"
+                        android:background="@drawable/pad_hint_bg"
                         android:gravity="center"
-                        android:lineSpacingExtra="4dp"
+                        android:lineSpacingExtra="3dp"
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="8dp"
                         android:text="@string/bt_pad_hint"
-                        android:textColor="@color/dim"
-                        android:textSize="14sp"
-                        app:drawableTopCompat="@drawable/ic_touchpad"
-                        app:drawableTint="@color/border" />
+                        android:textColor="@color/pad_text"
+                        android:textSize="12sp" />
 
                     <TextView
                         android:id="@+id/pad_mode"

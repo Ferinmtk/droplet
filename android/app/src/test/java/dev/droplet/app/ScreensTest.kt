@@ -176,6 +176,19 @@ class ScreensTest {
         val a = bluetoothScreen()
         connected(live)
         shoot(a.get(), "bt-touchpad")
+        // a finger sliding across the pad: the keys around it rise and glow
+        val pad = a.get().findViewById<TouchpadView>(R.id.pad)
+        val t0 = android.os.SystemClock.uptimeMillis()
+        fun touch(action: Int, x: Float, y: Float, at: Long) =
+            android.view.MotionEvent.obtain(t0, at, action, x, y, 0).also { pad.dispatchTouchEvent(it); it.recycle() }
+        touch(android.view.MotionEvent.ACTION_DOWN, pad.width * 0.3f, pad.height * 0.7f, t0)
+        for (k in 1..12) {
+            idleFor(16)
+            touch(android.view.MotionEvent.ACTION_MOVE, pad.width * (0.3f + k * 0.025f), pad.height * (0.7f - k * 0.025f), t0 + k * 16L)
+        }
+        idleFor(16)
+        shoot(a.get(), "bt-touchpad-glow")
+        touch(android.view.MotionEvent.ACTION_CANCEL, pad.width * 0.6f, pad.height * 0.4f, t0 + 220)
         a.get().findViewById<android.view.View>(R.id.tab_keys).performClick()
         shoot(a.get(), "bt-keyboard")
         a.get().findViewById<android.view.View>(R.id.tab_media).performClick()
