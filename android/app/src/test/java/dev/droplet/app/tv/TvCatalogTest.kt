@@ -165,6 +165,20 @@ class TvCatalogTest {
         assertNull(Tv.parseFound("x", null, 6466, emptyMap()))
     }
 
+    @Test
+    fun castAnnouncementsBecomeTvsToCheck() {
+        // a Cast instance name is an id; the friendly name is in the fn TXT record
+        val f = TvFinder.parseCast("Google-TV-3f2a9c", "192.168.100.12", 8009, mapOf("fn" to "Living room TV".toByteArray()))!!
+        assertEquals("Living room TV", f.name)
+        assertEquals("192.168.100.12", f.host)
+        assertEquals(6466, f.port)              // checked on the remote port, not Cast's
+        assertNull(f.service)                   // not an mDNS remote service: nothing to follow by name
+        assertEquals("Google-TV-3f2a9c", TvFinder.parseCast("Google-TV-3f2a9c", "192.168.100.12", 8009, emptyMap())!!.name)
+        assertNull(TvFinder.parseCast("x", "8.8.8.8", 8009, emptyMap()))
+        assertNull(TvFinder.parseCast("x", null, 8009, emptyMap()))
+        assertEquals("TV at 192.168.100.12", TvFinder.scanName("192.168.100.12"))
+    }
+
     // --- the identity ---------------------------------------------------------------------------
 
     @Test

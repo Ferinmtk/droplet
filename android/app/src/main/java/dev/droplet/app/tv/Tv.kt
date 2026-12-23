@@ -218,7 +218,8 @@ object Tv {
     // --- following the TV on the network ---------------------------------------------------------
 
     /** A TV announcing itself on the Wi-Fi. */
-    data class Found(val name: String, val host: String, val port: Int, val mac: String?, val service: String)
+    /** A TV on the Wi-Fi. [service] is its mDNS instance name, or null when it was found through Cast or by scanning. */
+    data class Found(val name: String, val host: String, val port: Int, val mac: String?, val service: String?)
 
     /** DNS-SD instance names can arrive with their escapes (`\032` for a space); undo them. */
     fun unescape(name: String): String {
@@ -255,14 +256,20 @@ object Tv {
         return Found(name, host, port, TvCatalog.normMac(mac), service)
     }
 
-    /** Browses for TVs until the handle is stopped. [onChange] runs on the main thread. */
+    /**
+     * Looks for TVs ("Find my TV") until the handle is stopped, trying every
+     * way it can ([TvFinder]). [onChange] runs on the main thread.
+     */
     fun browse(context: Context, onChange: (List<Found>) -> Unit): Discovery.Handle =
-        browser?.invoke(context, onChange)
-            ?: Discovery.browseNamed(context, SERVICE_TYPE, ::parseFound, { list -> onChange(list.distinctBy { it.service }) })
+        browser?.invoke(context, onChange) ?: TvFinder(context, onChange).start()
 
+    /** Follows the chosen TV quietly in the background: mDNS only, no scanning. */
     private fun startWatching() {
         if (watch != null) return
-        watch = runCatching { browse(app) { found -> follow(found) } }.getOrNull()
+        watch = runCatching {
+            browser?.invoke(app) { found -> follow(found) }
+                ?: Discovery.browseNamed(app, SERVICE_TYPE, ::parseFound, { found -> follow(found.distinctBy { it.service }) })
+        }.getOrNull()
     }
 
     /** The chosen TV turned up: at a new address (DHCP moved it), or back on the network. */
