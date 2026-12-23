@@ -13,7 +13,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QStyleFactory
 
 from . import APP_NAME, DESKTOP_ID
-from .widgets import app_icon, dark_palette, is_dark, style_sheet, use_icon_theme
+from .widgets import app_icon, is_dark, palette, style_sheet, use_fonts, use_icon_theme
 
 
 def server_name() -> str:
@@ -81,22 +81,37 @@ def make_app(argv=None) -> QApplication:
     # PySide6 brings its own Qt, which can't load the desktop's style plugin; Fusion follows its colours
     if "fusion" in [s.lower() for s in QStyleFactory.keys()] and app.style().name().lower() in ("windows", ""):
         app.setStyle("Fusion")
+    use_fonts(app)
     follow_scheme(app)
     app.styleHints().colorSchemeChanged.connect(lambda *_: follow_scheme(app))
     return app
 
 
-def follow_scheme(app: QApplication):
-    """Dark when the desktop is, even where Qt knows the scheme but not the colours."""
+def wants_dark(app: QApplication) -> bool:
+    """Whether the desktop is dark: its colour scheme when Qt knows it, else its colours (as they were
+    before droplet set its own). DROPLET_THEME=light or dark overrides it, for screenshots."""
+    forced = os.environ.get("DROPLET_THEME", "").lower()
+    if forced in ("light", "dark"):
+        return forced == "dark"
+    if app.property("droplet_system_dark") is None:
+        app.setProperty("droplet_system_dark", is_dark())
     scheme = app.styleHints().colorScheme()
-    if scheme == Qt.ColorScheme.Dark and not is_dark():
-        app.setPalette(dark_palette())
-        app.setProperty("droplet_dark", True)
-    elif scheme == Qt.ColorScheme.Light and app.property("droplet_dark"):
-        app.setPalette(app.style().standardPalette())
-        app.setProperty("droplet_dark", False)
-    app.setStyleSheet(style_sheet(is_dark()))
+    if scheme == Qt.ColorScheme.Dark:
+        return True
+    if scheme == Qt.ColorScheme.Light:
+        return False
+    return bool(app.property("droplet_system_dark"))
+
+
+def follow_scheme(app: QApplication):
+    """Droplet's light look. Its true black one when the desktop is dark."""
+    dark = wants_dark(app)
+    app.setPalette(palette(dark))
+    app.setProperty("droplet_dark", dark)
+    app.setStyleSheet(style_sheet(dark))
     use_icon_theme()
+    for w in app.topLevelWidgets():
+        w.update()
 
 
 def main(argv=None) -> int:

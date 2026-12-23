@@ -2,13 +2,70 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QKeyEvent
+from PySide6.QtCore import QRect, QRectF, QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QKeyEvent, QPainter
 from PySide6.QtWidgets import (QFrame, QListWidget, QListWidgetItem, QPlainTextEdit, QScrollArea, QSizePolicy,
-                               QSplitter, QVBoxLayout, QWidget)
+                               QSplitter, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
 
 from . import model
-from .widgets import button, device_icon, hbox, label, primary, text_color, title, vbox
+from .widgets import (Pebble, button, device_glyph, device_icon, hbox, label, primary, text_color, theme, title,
+                      vbox)
+
+NAME, PREVIEW, WHEN = (Qt.ItemDataRole.UserRole + i for i in range(1, 4))
+
+
+class PersonDelegate(QStyledItemDelegate):
+    """A conversation in the list: the device on a pebble, its name, when and the last message."""
+
+    def sizeHint(self, option, index):
+        return QSize(220, 66)
+
+    def paint(self, p: QPainter, option, index):
+        t = theme(option.widget)
+        r = QRectF(option.rect).adjusted(2, 2, -2, -2)
+        p.save()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if option.state & QStyle.StateFlag.State_Selected:
+            p.setPen(QColor(t["edge"]))
+            p.setBrush(QColor(t["card"]))
+            p.drawRoundedRect(r, 20, 20)
+        elif option.state & QStyle.StateFlag.State_MouseOver:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(t["hover"]))
+            p.drawRoundedRect(r, 20, 20)
+        ic = index.data(Qt.ItemDataRole.DecorationRole)
+        side = 40
+        icon_rect = QRect(int(r.left()) + 12, int(r.center().y() - side / 2), side, side)
+        if ic is not None:
+            ic.paint(p, icon_rect)
+        x = icon_rect.right() + 13
+        right = int(r.right()) - 12
+        base = QFont(option.font)
+        when = str(index.data(WHEN) or "")
+        small = QFont(base)
+        small.setPixelSize(12)
+        p.setFont(small)
+        when_w = p.fontMetrics().horizontalAdvance(when) if when else 0
+        top = int(r.center().y()) - 19
+        if when:
+            p.setPen(QColor(t["text2"]))
+            p.drawText(QRect(right - when_w, top, when_w, 20), int(Qt.AlignmentFlag.AlignVCenter), when)
+        name = QFont(base)
+        name.setPixelSize(14)
+        name.setWeight(QFont.Weight.Bold)
+        p.setFont(name)
+        p.setPen(QColor(t["text"]))
+        w = right - x - (when_w + 8 if when else 0)
+        p.drawText(QRect(x, top, w, 20), int(Qt.AlignmentFlag.AlignVCenter),
+                   p.fontMetrics().elidedText(str(index.data(NAME) or ""), Qt.TextElideMode.ElideRight, w))
+        prev = QFont(base)
+        prev.setPixelSize(13)
+        p.setFont(prev)
+        p.setPen(QColor(t["text2"]))
+        p.drawText(QRect(x, top + 20, right - x, 20), int(Qt.AlignmentFlag.AlignVCenter),
+                   p.fontMetrics().elidedText(str(index.data(PREVIEW) or ""), Qt.TextElideMode.ElideRight,
+                                              right - x))
+        p.restore()
 
 
 def open_link(url: str) -> bool:
@@ -30,7 +87,7 @@ class Composer(QPlainTextEdit):
         self.send = send
         self.setPlaceholderText("Write a message")
         self.setTabChangesFocus(True)
-        self.setFixedHeight(64)
+        self.setFixedHeight(48)
 
     def keyPressEvent(self, e: QKeyEvent):
         if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not e.modifiers() & Qt.KeyboardModifier.ShiftModifier:
@@ -50,7 +107,10 @@ class Bubble(QWidget):
         # a wrapping label is as narrow as Qt can make it: let short messages stay on one line
         longest = max((body.fontMetrics().horizontalAdvance(line) for line in body.text().splitlines()), default=0)
         body.setMinimumWidth(min(longest + 4, 380))
-        note = label(model.message_note(m), size=-1.5, muted=True)
+        text = model.message_note(m)
+        if out and m.get("state") in (None, "done", "delivered", "sent"):
+            text = f"{text} · Dropped in ✓" if text else "Dropped in ✓"
+        note = label(text, size=-1.5, muted=True)
         if m.get("state") == "failed":
             note.setStyleSheet(f"color: {text_color('bad', self)};")
         note.setAlignment(Qt.AlignmentFlag.AlignRight if out else Qt.AlignmentFlag.AlignLeft)
@@ -63,7 +123,7 @@ class Bubble(QWidget):
             self.open.setToolTip(f"Open {self.url} in your browser")
             self.open.clicked.connect(lambda: open_link(self.url))
             parts.append(hbox(*((None, self.open) if out else (self.open, None)), spacing=0))
-        box.setLayout(vbox(*parts, note, spacing=3, margins=(12, 8, 12, 6)))
+        box.setLayout(vbox(*parts, note, spacing=3, margins=(16, 10, 16, 8)))
         box.setMaximumWidth(520)
         box.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
         self.setLayout(hbox(*((None, box) if out else (box, None)), spacing=0))
@@ -81,13 +141,17 @@ class MessagesPage(QWidget):
 
         self.people = QListWidget()
         self.people.setObjectName("people")
-        self.people.setIconSize(QSize(28, 28))
+        self.people.setIconSize(QSize(40, 40))
         self.people.setSpacing(2)
-        self.people.setMinimumWidth(200)
+        self.people.setMinimumWidth(220)
+        self.people.setItemDelegate(PersonDelegate(self.people))
+        self.people.setMouseTracking(True)
         self.people.currentItemChanged.connect(self._picked)
 
         self.who = label(size=2.5, bold=True)
         self.who_state = label(muted=True)
+        self.who_state.setObjectName("state")
+        self.who_icon = Pebble("phone", 40)
         self.thread = QVBoxLayout()
         self.thread.setSpacing(8)
         self.thread.setContentsMargins(4, 4, 8, 4)
@@ -103,11 +167,13 @@ class MessagesPage(QWidget):
         self.empty_thread = label("No messages yet. Say hello.", muted=True)
         self.empty_thread.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.composer = Composer(self.send)
-        self.send_button = primary("Send")
+        self.send_button = primary("Drop")
+        self.send_button.setToolTip("Send the message (Enter)")
         self.send_button.clicked.connect(self.send)
         right = QWidget()
-        right.setLayout(vbox(vbox(self.who, self.who_state, spacing=0), self.scroll, self.empty_thread,
-                             hbox(self.composer, self.send_button), spacing=8, margins=(12, 0, 0, 0)))
+        right.setLayout(vbox(hbox(self.who_icon, vbox(self.who, self.who_state, spacing=0), None, spacing=12),
+                             self.scroll, self.empty_thread,
+                             hbox(self.composer, self.send_button, spacing=10), spacing=12, margins=(20, 0, 0, 0)))
         right.layout().setStretchFactor(self.scroll, 1)
         right.layout().setStretchFactor(self.empty_thread, 1)
         self.right = right
@@ -118,10 +184,11 @@ class MessagesPage(QWidget):
         split.addWidget(self.people)
         split.addWidget(right)
         split.setStretchFactor(1, 1)
-        split.setSizes([230, 600])
+        split.setSizes([270, 600])
+        split.setHandleWidth(1)
         split.setChildrenCollapsible(False)
         self.split = split
-        self.setLayout(vbox(title("Messages"), split, self.nobody, spacing=12, margins=(24, 20, 24, 16)))
+        self.setLayout(vbox(title("Messages"), split, self.nobody, spacing=14, margins=(36, 26, 36, 16)))
         self.layout().setStretchFactor(split, 1)
         self.layout().setStretchFactor(self.nobody, 1)
 
@@ -176,10 +243,14 @@ class MessagesPage(QWidget):
                 p = r["peer"]
                 when = model.when_text((r["last"] or {}).get("ts"))
                 text = f"{model.display_name(p)}\n{model.preview(r['last'], 34)}"
-                it = QListWidgetItem(device_icon(p.get("os"), model.is_phone(p.get("os"))), text)
+                it = QListWidgetItem(device_icon(p.get("os"), model.is_phone(p.get("os")),
+                                                 off=model.device_state(p) == model.AWAY), text)
                 it.setData(Qt.ItemDataRole.UserRole, p["fp"])
+                it.setData(NAME, model.display_name(p))
+                it.setData(PREVIEW, model.preview(r["last"], 80))
+                it.setData(WHEN, when)
                 it.setToolTip(f"{model.display_name(p)}: {model.state_text(p)}" + (f" · last message {when}" if when else ""))
-                it.setSizeHint(QSize(0, 48))
+                it.setSizeHint(QSize(0, 66))
                 self.people.addItem(it)
         for i in range(self.people.count()):
             it = self.people.item(i)
@@ -191,11 +262,18 @@ class MessagesPage(QWidget):
 
     def _fill_head(self):
         p = next((p for p in model.peers(self.status) if p["fp"] == self.current), None)
+        self.who_icon.setVisible(p is not None)
         if p is None:
             self.who.setText("")
             self.who_state.setText("")
             return
         self.who.setText(model.display_name(p))
+        st = model.device_state(p)
+        self.who_icon.set_glyph(device_glyph(p.get("os"), model.is_phone(p.get("os"))),
+                                "off" if st == model.AWAY else "")
+        self.who_state.setProperty("tone", "on" if st == model.CONNECTED else "")
+        self.who_state.style().unpolish(self.who_state)
+        self.who_state.style().polish(self.who_state)
         note = model.own_name_note(p)
         self.who_state.setText(model.state_text(p) + (f" · {note}" if note else ""))
 

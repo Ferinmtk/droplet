@@ -13,10 +13,10 @@ import sys
 
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QCheckBox, QFormLayout, QGroupBox, QScrollArea, QSizePolicy, QWidget
+from PySide6.QtWidgets import QFormLayout, QGroupBox, QScrollArea, QSizePolicy, QWidget
 
 from . import GITHUB, model
-from .widgets import button, hbox, label, primary, title, vbox
+from .widgets import Switch, button, hbox, label, primary, title, vbox
 
 # (where in config.json, label): what the switches change
 SWITCHES = [
@@ -82,7 +82,7 @@ class SettingsPage(QWidget):
         me = QGroupBox("This computer")
         form = QFormLayout()
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        self.rename_button = button("Rename…", ("edit-rename", "document-edit"))
+        self.rename_button = button("Rename…", ("pencil",))
         self.rename_button.setToolTip("Give this computer a new name, which your devices see")
         self.rename_button.clicked.connect(lambda: self.rename())
         form.addRow("Name", hbox(self.name, None, self.rename_button))
@@ -93,19 +93,19 @@ class SettingsPage(QWidget):
         form.addRow("Received files", self.folder)
         note = label("Your devices show this name; renaming tells the connected ones at once. Paired "
                      "devices check the fingerprint.", muted=True, wrap=True)
-        me.setLayout(vbox(form, note, spacing=8, margins=(12, 12, 12, 12)))
+        me.setLayout(vbox(form, note, spacing=8, margins=(16, 14, 16, 14)))
 
         # what devices may do
         def box(key, text):
-            cb = QCheckBox(text)
+            cb = Switch(text)
             cb.toggled.connect(self._changed)
             self.boxes[key] = cb
             return cb
         everyday = QGroupBox("Clipboard and notifications")
-        everyday.setLayout(vbox(*(box(k, t) for k, t in SWITCHES[:2]), spacing=6, margins=(12, 12, 12, 12)))
+        everyday.setLayout(vbox(*(box(k, t) for k, t in SWITCHES[:2]), spacing=6, margins=(16, 14, 16, 14)))
         remote = QGroupBox("Remote control")
         remote.setLayout(vbox(label("What your paired devices may do on this computer.", muted=True, wrap=True),
-                              *(box(k, t) for k, t in SWITCHES[2:]), spacing=6, margins=(12, 12, 12, 12)))
+                              *(box(k, t) for k, t in SWITCHES[2:]), spacing=6, margins=(16, 14, 16, 14)))
         self.apply = primary("Save and restart the agent")
         self.apply.clicked.connect(self.save)
         self.apply.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
@@ -113,21 +113,21 @@ class SettingsPage(QWidget):
                                 wrap=True)
 
         # Pause everything: at once, no restart
-        self.pause_all = QCheckBox("Pause everything")
+        self.pause_all = Switch("Pause everything")
         self.pause_all.toggled.connect(self._pause_all)
         pause_box = QGroupBox("Pause")
         pause_box.setLayout(vbox(
             self.pause_all,
             label("Stops all sharing with every device, both ways, until you turn it off: while you present, "
                   "say. Files and messages you send meanwhile wait. To pause one device, use Pause on its card.",
-                  muted=True, wrap=True), spacing=6, margins=(12, 12, 12, 12)))
+                  muted=True, wrap=True), spacing=6, margins=(16, 14, 16, 14)))
 
         # the tray
-        self.tray = QCheckBox("Show droplet in the menu bar, from when you log in" if MAC
+        self.tray = Switch("Show droplet in the menu bar, from when you log in" if MAC
                               else "Show droplet in the system tray, from when you sign in")
         self.tray.toggled.connect(self._tray)
         tray_box = QGroupBox("Menu bar" if MAC else "System tray")
-        tray_box.setLayout(vbox(self.tray, spacing=6, margins=(12, 12, 12, 12)))
+        tray_box.setLayout(vbox(self.tray, spacing=6, margins=(16, 14, 16, 14)))
 
         # about
         from .. import __version__
@@ -137,7 +137,7 @@ class SettingsPage(QWidget):
         link.linkActivated.connect(lambda url: QDesktopServices.openUrl(QUrl(url)))
         about.setLayout(vbox(label(f"Droplet {__version__} for {'Mac' if MAC else 'Linux'}", bold=True),
                              label("Your devices, together, on your own network.", muted=True), link,
-                             spacing=4, margins=(12, 12, 12, 12)))
+                             spacing=4, margins=(16, 14, 16, 14)))
 
         body = QWidget()
         body.setObjectName("scrollbody")
@@ -147,7 +147,7 @@ class SettingsPage(QWidget):
         scroll.setWidgetResizable(True)
         scroll.setWidget(body)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setLayout(vbox(title("Settings"), scroll, spacing=12, margins=(24, 20, 24, 16)))
+        self.setLayout(vbox(title("Settings"), scroll, spacing=14, margins=(36, 26, 36, 16)))
         self.load()
 
     # --- reading ---

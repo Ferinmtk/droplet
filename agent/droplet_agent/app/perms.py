@@ -7,12 +7,12 @@ whatever the other device does.
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QCheckBox, QDialog, QPushButton, QSizePolicy, QWidget
+from PySide6.QtWidgets import QDialog, QPushButton, QSizePolicy, QWidget
 
 WIDTH = 560    # the Permissions dialog's
 
 from . import model
-from .widgets import button, icon, icon_label, label, primary, vbox, hbox
+from .widgets import Pebble, Switch, button, label, primary, vbox, hbox
 
 
 class Choice(QPushButton):
@@ -31,7 +31,7 @@ class Choice(QPushButton):
         parts = [self.heading, self.text]
         for w in parts:
             w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        pic = icon_label(icon(*icon_names), 32) if icon_names else None
+        pic = Pebble(CHOICE_GLYPHS.get(key, "devices"), 44) if icon_names else None
         if pic is not None:
             pic.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setLayout(hbox(*([pic] if pic else []), vbox(*parts, spacing=3), spacing=14,
@@ -43,6 +43,7 @@ class Choice(QPushButton):
         return self.layout().sizeHint()
 
 
+CHOICE_GLYPHS = {"own": "home", "other": "people"}
 CHOICE_ICONS = {"own": ("user-home", "computer", "go-home"), "other": ("system-users", "user-identity", "contact-new")}
 
 
@@ -111,14 +112,14 @@ class PermissionsDialog(QDialog):
         self.other.clicked.connect(lambda: self._relation("other"))
         rel_note = label("Choosing one sets its defaults below.", muted=True)
 
-        self.boxes: dict[str, QCheckBox] = {}
+        self.boxes: dict[str, Switch] = {}
         rows = []
         for c in caps:
-            cb = QCheckBox(perms.CAPABILITIES[c])
+            cb = Switch(perms.CAPABILITIES[c])
             cb.setChecked(bool(allow.get(c, True)))
             self.boxes[c] = cb
             why = label(perms.EXPLAIN[c], muted=True, wrap=True)
-            why.setContentsMargins(26, 0, 0, 4)
+            why.setContentsMargins(0, 0, 60, 6)
             rows += [cb, why]
         save = primary("Save")
         cancel = button("Cancel")
@@ -126,7 +127,7 @@ class PermissionsDialog(QDialog):
         cancel.clicked.connect(self.reject)
         # wrapped lines as wide as the dialog, so each gets the height it needs and none is clipped
         for w in (head, sub, *rows[1::2]):
-            w.setMinimumWidth(WIDTH - 40 - (26 if w in rows else 0))
+            w.setMinimumWidth(WIDTH - 40)
         self.setLayout(vbox(head, sub, 8, hbox(label("Whose device:", bold=True), self.own, self.other, None),
                             rel_note, 8, *rows, 8, hbox(None, cancel, save), spacing=4, margins=(20, 18, 20, 16)))
         self._mark()
