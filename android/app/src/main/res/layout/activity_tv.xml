@@ -50,8 +50,8 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:textColor="@color/text"
-                    android:textSize="19sp"
-                    android:textStyle="bold" />
+                    android:textSize="22sp"
+                    android:fontFamily="@font/bricolage_grotesque_extrabold" />
 
                 <ImageView
                     android:layout_width="20dp"

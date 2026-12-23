@@ -34,7 +34,6 @@
 
         <!-- type: Plus Jakarta Sans everywhere, Bricolage Grotesque for headings -->
         <item name="android:fontFamily">@font/jakarta</item>
-        <item name="fontFamily">@font/jakarta</item>
         <item name="textAppearanceHeadlineLarge">@style/Droplet.Type.Heading</item>
         <item name="textAppearanceHeadlineMedium">@style/Droplet.Type.Heading</item>
         <item name="textAppearanceHeadlineSmall">@style/Droplet.Type.Heading.Small</item>
@@ -64,20 +63,19 @@
         <item name="colorSurface">@color/card</item>
         <item name="colorSurfaceContainerHigh">@color/card</item>
         <item name="android:fontFamily">@font/jakarta</item>
-        <item name="fontFamily">@font/jakarta</item>
         <item name="materialAlertDialogTitleTextStyle">@style/Droplet.Dialog.Title</item>
     </style>
 
     <style name="Droplet.Dialog.Title" parent="MaterialAlertDialog.Material3.Title.Text">
-        <item name="android:fontFamily">@font/bricolage</item>
-        <item name="fontFamily">@font/bricolage</item>
+        <item name="android:fontFamily">@font/bricolage_grotesque_extrabold</item>
+        <item name="fontFamily">@font/bricolage_grotesque_extrabold</item>
         <item name="android:letterSpacing">-0.02</item>
         <item name="android:textColor">@color/text</item>
     </style>
 
     <style name="Droplet.Type.Heading" parent="TextAppearance.Material3.HeadlineMedium">
-        <item name="android:fontFamily">@font/bricolage</item>
-        <item name="fontFamily">@font/bricolage</item>
+        <item name="android:fontFamily">@font/bricolage_grotesque_extrabold</item>
+        <item name="fontFamily">@font/bricolage_grotesque_extrabold</item>
         <item name="android:textSize">32sp</item>
         <item name="android:letterSpacing">-0.025</item>
         <item name="android:textColor">@color/text</item>
@@ -115,7 +113,7 @@
 
     <!-- the screen titles ("Your devices", "Who's nearby?") -->
     <style name="Droplet.ScreenTitle" parent="">
-        <item name="android:fontFamily">@font/bricolage</item>
+        <item name="android:fontFamily">@font/bricolage_grotesque_extrabold</item>
         <item name="android:textSize">32sp</item>
         <item name="android:letterSpacing">-0.025</item>
         <item name="android:textColor">@color/text</item>
@@ -153,7 +151,7 @@
     <style name="Droplet.Teal.Title" parent="">
         <item name="android:textSize">22sp</item>
         <item name="android:textColor">@color/text</item>
-        <item name="android:fontFamily">@font/bricolage</item>
+        <item name="android:fontFamily">@font/bricolage_grotesque_extrabold</item>
         <item name="android:letterSpacing">-0.02</item>
     </style>
 

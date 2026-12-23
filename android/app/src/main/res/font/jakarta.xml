@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Plus Jakarta Sans, the text face (SIL Open Font License: assets/licences/OFL-PlusJakartaSans.txt) -->
+<!-- Plus Jakarta Sans, the text face (SIL Open Font License: assets/licences/OFL-PlusJakartaSans.txt). Headings use bricolage_grotesque_extrabold.ttf directly (OFL-BricolageGrotesque.txt) -->
 <font-family xmlns:android="http://schemas.android.com/apk/res/android">
     <font android:font="@font/plus_jakarta_sans_regular" android:fontStyle="normal" android:fontWeight="400" />
     <font android:font="@font/plus_jakarta_sans_medium" android:fontStyle="normal" android:fontWeight="500" />

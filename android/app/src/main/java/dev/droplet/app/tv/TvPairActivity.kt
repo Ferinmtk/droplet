@@ -60,6 +60,7 @@ class TvPairActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         b = ActivityTvPairBinding.inflate(layoutInflater)
         setContentView(b.root)
+        b.pond.searching = true
         b.root.padForSystemBars(keyboard = true)
 
         b.back.setOnClickListener { finish() }

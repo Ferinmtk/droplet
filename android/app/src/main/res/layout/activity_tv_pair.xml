@@ -32,8 +32,8 @@
             android:layout_weight="1"
             android:text="@string/tv_pair_title"
             android:textColor="@color/text"
-            android:textSize="20sp"
-            android:textStyle="bold" />
+            android:textSize="22sp"
+            android:fontFamily="@font/bricolage_grotesque_extrabold" />
     </LinearLayout>
 
     <ScrollView
@@ -67,6 +67,14 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:text="@string/tv_find_body" />
+
+                <!-- this phone in the pond, rippling while it looks for TVs -->
+                <dev.droplet.app.PondView
+                    android:id="@+id/pond"
+                    android:layout_width="match_parent"
+                    android:layout_height="200dp"
+                    android:layout_marginTop="16dp"
+                    android:importantForAccessibility="no" />
 
                 <LinearLayout
                     android:id="@+id/searching"

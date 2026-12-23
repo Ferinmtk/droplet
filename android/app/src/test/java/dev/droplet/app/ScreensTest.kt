@@ -24,13 +24,33 @@ import java.io.File
 class ScreensTest {
     private val out = System.getProperty("droplet.shots").orEmpty()
 
-    private fun shoot(activity: Activity, name: String) {
+    /** Added to each shot's name: "-dark" for the dark mode run. */
+    private var suffix = ""
+
+    private fun shoot(activity: Activity, name0: String) {
+        val name = name0 + suffix
         shadowOf(Looper.getMainLooper()).idle()
         val root = activity.window.decorView
         val bmp = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         root.draw(android.graphics.Canvas(bmp))
         File(out).mkdirs()
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** The same screens with the phone in dark mode: true black, the purple unchanged. */
+    @Test
+    @Config(qualifiers = "+night")
+    fun dark() {
+        assumeTrue(out.isNotEmpty())
+        suffix = "-dark"
+        try {
+            remote()
+            homeWithAHub()
+            pairing()
+            bluetooth()
+        } finally {
+            suffix = ""
+        }
     }
 
     @Test

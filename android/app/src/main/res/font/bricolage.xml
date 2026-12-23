@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Bricolage Grotesque ExtraBold, for headings (SIL Open Font License: assets/licences/OFL-BricolageGrotesque.txt) -->
-<font-family xmlns:android="http://schemas.android.com/apk/res/android">
-    <font android:font="@font/bricolage_grotesque_extrabold" android:fontStyle="normal" android:fontWeight="800" />
-</font-family>

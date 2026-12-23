@@ -201,7 +201,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:fontFamily="@font/bricolage"
+                android:fontFamily="@font/bricolage_grotesque_extrabold"
                 android:gravity="center"
                 android:textColor="@color/chip_text"
                 android:textSize="36sp"
