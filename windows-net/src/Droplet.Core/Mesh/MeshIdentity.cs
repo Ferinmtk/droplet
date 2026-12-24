@@ -159,6 +159,10 @@ public sealed partial class MeshIdentity : IDisposable
     public byte[] Sign(ReadOnlySpan<byte> data) =>
         key.SignData(data, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
 
+    /// <summary>ECDSA over a SHA-256 digest already made, DER-encoded: the iPhone link's DTLS handshake asks for this.</summary>
+    public byte[] SignDigest(ReadOnlySpan<byte> digest) =>
+        key.SignHash(digest, DSASignatureFormat.Rfc3279DerSequence);
+
     /// <inheritdoc/>
     public void Dispose()
     {

@@ -11,11 +11,15 @@ on:
     branches: ['**']
     paths:
       - 'windows-net/**'
+      - 'android/iphonelink/**'
+      - 'site/app/**'
       - '.github/workflows/windows-net.yml'
     tags: ['v*']
   pull_request:
     paths:
       - 'windows-net/**'
+      - 'android/iphonelink/**'
+      - 'site/app/**'
       - '.github/workflows/windows-net.yml'
   workflow_dispatch:
 
@@ -47,6 +51,17 @@ jobs:
         with:
           global-json-file: windows-net/global.json
 
+      # the iPhone link's transport: the Android app's Go code (Pion) as droplet_iphone.dll,
+      # built with the runner's MinGW gcc; the exe and the MSIX carry it
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: windows-net/iphonelink/go.mod
+          cache-dependency-path: windows-net/iphonelink/go.sum
+
+      - name: Build the iPhone link's transport
+        shell: bash
+        run: gcc --version | head -1 && ./iphonelink/build.sh
+
       - name: Version
         id: version
         run: |
@@ -70,6 +85,8 @@ jobs:
       # The test projects are Microsoft.Testing.Platform apps: run them directly. The interop
       # tests need Linux (the reference agent), so they're left to the Linux job.
       - name: Core tests (unit)
+        env:
+          DROPLET_IPHONE_REQUIRED: '1'
         run: ./tests/Droplet.Core.Tests/bin/Release/net10.0/Droplet.Core.Tests.exe -namespace- Droplet.Core.Tests.Interop
 
       # they also render some windows to PNG (DROPLET_SHOTS), kept as an artifact for reviewing the UI
@@ -189,11 +206,21 @@ jobs:
           python -m venv .venv
           .venv/bin/pip install -q -r requirements.txt
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: windows-net/iphonelink/go.mod
+          cache-dependency-path: windows-net/iphonelink/go.sum
+
+      # the iPhone link's transport as libdroplet_iphone.so, so the Core tests load it on Linux
+      - name: Build the iPhone link's transport
+        run: ./iphonelink/build.sh
+
       - name: Build
         run: dotnet build tests/Droplet.Core.Tests/Droplet.Core.Tests.csproj -c Release
 
       - name: Core tests (unit and interop)
         env:
+          DROPLET_IPHONE_REQUIRED: '1'
           DROPLET_TEST_LOG: ${{ runner.temp }}/engine.log
         run: ./tests/Droplet.Core.Tests/bin/Release/net10.0/Droplet.Core.Tests
 

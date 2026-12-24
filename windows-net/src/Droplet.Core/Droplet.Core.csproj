@@ -7,10 +7,21 @@
   <PropertyGroup>
     <RootNamespace>Droplet.Core</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- the iPhone link's transport is a C library, called with function pointers -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <!-- Kestrel, for the mesh port -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <!--
+      The iPhone link's transport (iphonelink/, Go with Pion), when it was built:
+      droplet_iphone.dll on Windows, libdroplet_iphone.so on Linux (for the tests).
+      Without it the app runs without the iPhone link.
+    -->
+    <None Include="../../iphonelink/out/*droplet_iphone.dll;../../iphonelink/out/*droplet_iphone.so"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="%(Filename)%(Extension)" Visible="false" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Droplet.Core.Tests" />
