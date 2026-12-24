@@ -13,6 +13,8 @@
 // One data channel, negotiated out of band (id 0), so there's no DCEP round trip.
 // See docs/iphone.md.
 
+import { targets } from "./addresses.js";
+
 export const UFRAG_PREFIX = "droplet+v1/";
 const ICE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -88,12 +90,13 @@ export async function connect({ address, port, fp, timeout = 10000 }) {
   }
 }
 
-// Try each address in turn (the QR lists the computer's LAN addresses, the main one first).
-export async function connectAny({ addresses, port, fp, timeout = 8000 }) {
+// Try each address in turn: the one that last worked first, then what other devices said
+// (docs/iphone.md §3.6), then the rest of the QR code's. `ports` may give an address its own port.
+export async function connectAny({ addresses, port, ports, fp, timeout = 8000 }) {
   let last;
-  for (const address of addresses) {
+  for (const t of targets({ addresses, port, ports })) {
     try {
-      return { ...(await connect({ address, port, fp, timeout })), address };
+      return { ...(await connect({ address: t.address, port: t.port, fp, timeout })), address: t.address, port: t.port };
     } catch (e) { last = e; }
   }
   throw last || new Error("no address to try");

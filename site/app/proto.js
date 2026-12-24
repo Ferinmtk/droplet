@@ -2,6 +2,7 @@
 // The wire protocol is docs/iphone.md (and agent/droplet_agent/webrtc/protocol.py).
 
 import { connectAny } from "./rtc.js";
+import { ASK_MAX, cleanUpdate } from "./addresses.js";
 import { authTranscript, commitment, hex, pairCode, pairTranscript, randomHex, sign, unhex } from "./crypto.js";
 
 const CHUNK = 16 * 1024;
@@ -12,7 +13,7 @@ export const MAX_FRAME = 256 * 1024;   // bytes in one message on the channel (i
 // per-device permissions (docs/mesh.md §9.9): the capability each message needs
 const CAPS = { text: "chat", link: "chat", file: "files", "file-end": "files", clip: "clipboard", ring: "ring", "ring-stop": "ring" };
 // what this app understands besides v1 (docs/mesh.md §9.11), told to the computer in its auth
-export const FEATURES = ["cancel", "link", "rename"];
+export const FEATURES = ["cancel", "link", "rename", "addresses"];
 
 // a web link that may be sent and opened: http or https, with a host, no spaces or control
 // characters, at most 2048 characters. Anything else (file:, javascript:, an app's scheme) never is.
@@ -73,8 +74,8 @@ export class Session extends EventTarget {
   emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
 
   async open() {
-    const { pc, dc, localFp, address } = await connectAny(this.peer);
-    this.pc = pc; this.dc = dc; this.localFp = localFp; this.address = address;
+    const { pc, dc, localFp, address, port } = await connectAny(this.peer);
+    this.pc = pc; this.dc = dc; this.localFp = localFp; this.address = address; this.port = port;
     dc.bufferedAmountLowThreshold = LOW;
     dc.onmessage = (e) => this._message(e.data);
     dc.onclose = () => this.close();
@@ -215,6 +216,15 @@ export class Session extends EventTarget {
     const r = await done;
     if (!r.ok) throw Object.assign(new Error(r.error || "not delivered"), { paused: !!r.paused });
     return "link";
+  }
+
+  // where are these devices now? (docs/iphone.md §3.6) The other devices this iPhone is paired
+  // with: the computer answers for those it knows too. Returns whether it was asked.
+  askAddresses(fps) {
+    if (!this.ready || !this.features.includes("addresses")) return false;
+    const ask = [...new Set(fps)].filter((fp) => fp !== this.peer.fp).slice(0, ASK_MAX);
+    if (!ask.length) return false;
+    try { this._send({ t: "addresses", ask }); return true; } catch (_) { return false; }
   }
 
   // this iPhone has a new name: the computer shows it at once
@@ -399,6 +409,11 @@ export class Session extends EventTarget {
       case "rename":
         try { const name = checkName(m.name); this.hello.name = name; this.emit("rename", { name }); } catch (_) {}
         break;
+      case "addresses": {
+        const peers = cleanUpdate(m);
+        if (peers.length) this.emit("addresses", peers);
+        break;
+      }
       case "ping": this._send({ t: "pong" }); break;
       case "ring": this.emit("ring", m); break;
       case "clip": if (typeof m.text === "string" && m.text) this.emit("clip", m); break;
