@@ -1,202 +1,195 @@
-// Command iphonelink is the Windows app's iPhone link transport (docs/iphone.md §1),
-// built as a C library (droplet_iphone.dll; libdroplet_iphone.so on Linux, for the
-// tests). It's the Android app's Go transport (android/iphonelink, with Pion), the
-// same ICE-lite peer on UDP 1739 with the mesh certificate, behind a small C API
-// that .NET calls with P/Invoke (Droplet.Core/Iphone/IphoneTransport.cs).
+// Command droplet-iphone is the Windows app's iPhone link transport (docs/iphone.md §1):
+// the Android app's Go transport (android/iphonelink, with Pion), the same ICE-lite peer
+// on UDP 1739 with the mesh certificate, run as a small helper process that the app
+// (Droplet.Core/Iphone/IphoneTransport.cs) starts and talks to over its stdin and stdout.
 //
-// The mesh key stays in .NET: Pion asks it to sign each DTLS handshake's digest
-// through the sign callback. Everything else that happens (a browser's channel
-// opened, a frame, a close, a log line) comes back through the event callback,
-// on the transport's own threads, in order for each connection.
+// A separate process rather than a library loaded into .NET: Go's runtime and .NET's both
+// handle the process's signals and exceptions, and don't share them well.
 //
-//	go build -buildmode=c-shared -trimpath -ldflags="-s -w -checklinkname=0" -o droplet_iphone.dll .
+// Every message either way is one frame: a 4-byte big-endian length (of what follows), a
+// kind byte, an 8-byte big-endian connection id, then the data.
+//
+//	app → helper   1 start (data: u16 port, u16 tries, u32 cert length, cert DER, PKCS#8 key; conn 0)
+//	               2 text, 3 binary (one frame for the browser), 4 close
+//	helper → app   1 listening (data: u16 port), 0 log (UTF-8), 5 failed (UTF-8: why)
+//	               2 opened (data: JSON {"address","fp"}), 3 text, 4 binary, 6 closed
+//
+// It exits when its stdin closes (the app quit), so it never outlives the app.
+//
+//	CGO_ENABLED=0 GOOS=windows go build -trimpath -ldflags="-s -w -checklinkname=0" -o droplet-iphone.exe .
 package main
 
-/*
-#include <stdint.h>
-
-typedef void (*droplet_event)(int64_t conn, int32_t kind, const uint8_t* data, int32_t len);
-typedef int32_t (*droplet_sign)(const uint8_t* digest, int32_t len, uint8_t* out, int32_t cap);
-
-static void droplet_call_event(droplet_event f, int64_t conn, int32_t kind, const uint8_t* data, int32_t len) {
-	f(conn, kind, data, len);
-}
-
-static int32_t droplet_call_sign(droplet_sign f, const uint8_t* digest, int32_t len, uint8_t* out, int32_t cap) {
-	return f(digest, len, out, cap);
-}
-*/
-import "C"
-
 import (
+	"bufio"
+	"crypto/ecdsa"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"io"
+	"os"
 	"sync"
-	"sync/atomic"
-	"unsafe"
+	"time"
 
 	"dev.droplet/iphonelink"
 )
 
-// What an event is (the event callback's kind).
 const (
-	eventLog    = 0 // data: the line, UTF-8
-	eventOpened = 1 // data: {"address","fp"} (fp: SHA-256 of the browser's DTLS certificate, hex)
-	eventText   = 2 // data: one text frame, UTF-8
-	eventBinary = 3 // data: one binary frame
-	eventClosed = 4 // no data
+	inStart  = 1
+	inText   = 2
+	inBinary = 3
+	inClose  = 4
+
+	outLog       = 0
+	outListening = 1
+	outOpened    = 2
+	outText      = 3
+	outBinary    = 4
+	outFailed    = 5
+	outClosed    = 6
+
+	maxFrame  = 256*1024 + 64
+	highWater = 1024 * 1024 // a connection's buffer is kept under this, as the web app does
 )
 
 var (
-	mu      sync.Mutex
-	server  *iphonelink.Server
-	onEvent C.droplet_event
-	onSign  C.droplet_sign
-	conns   = map[int64]*iphonelink.Conn{}
-	nextID  atomic.Int64
+	outMu sync.Mutex
+	out   = bufio.NewWriterSize(os.Stdout, 64*1024)
+
+	mu     sync.Mutex
+	conns  = map[uint64]*iphonelink.Conn{}
+	nextID uint64
 )
 
-func emit(conn int64, kind int, data []byte) {
-	mu.Lock()
-	f := onEvent
-	mu.Unlock()
-	if f == nil {
-		return
-	}
-	var p *C.uint8_t
-	if len(data) > 0 {
-		p = (*C.uint8_t)(unsafe.Pointer(&data[0]))
-	}
-	C.droplet_call_event(f, C.int64_t(conn), C.int32_t(kind), p, C.int32_t(len(data)))
+func emit(kind byte, conn uint64, data []byte) {
+	var h [13]byte
+	binary.BigEndian.PutUint32(h[0:4], uint32(9+len(data)))
+	h[4] = kind
+	binary.BigEndian.PutUint64(h[5:13], conn)
+	outMu.Lock()
+	defer outMu.Unlock()
+	_, _ = out.Write(h[:])
+	_, _ = out.Write(data)
+	_ = out.Flush()
 }
 
-type signer struct{}
+type signer struct{ key *ecdsa.PrivateKey }
 
-func (signer) SignDigest(digest []byte) ([]byte, error) {
-	mu.Lock()
-	f := onSign
-	mu.Unlock()
-	if f == nil || len(digest) == 0 {
-		return nil, errors.New("no signer")
-	}
-	out := make([]byte, 160)
-	n := C.droplet_call_sign(f, (*C.uint8_t)(unsafe.Pointer(&digest[0])), C.int32_t(len(digest)),
-		(*C.uint8_t)(unsafe.Pointer(&out[0])), C.int32_t(len(out)))
-	if n <= 0 || int(n) > len(out) {
-		return nil, errors.New("the mesh key couldn't sign")
-	}
-	return out[:n], nil
-}
+func (s signer) SignDigest(d []byte) ([]byte, error) { return ecdsa.SignASN1(rand.Reader, s.key, d) }
 
-type receiver struct{ id int64 }
+type receiver struct{ id uint64 }
 
-func (r receiver) OnText(text string) { emit(r.id, eventText, []byte(text)) }
-func (r receiver) OnBinary(b []byte)  { emit(r.id, eventBinary, b) }
+func (r receiver) OnText(t string)   { emit(outText, r.id, []byte(t)) }
+func (r receiver) OnBinary(b []byte) { emit(outBinary, r.id, b) }
 func (r receiver) OnClose() {
 	mu.Lock()
 	delete(conns, r.id)
 	mu.Unlock()
-	emit(r.id, eventClosed, nil)
+	emit(outClosed, r.id, nil)
 }
 
 type callbacks struct{}
 
 func (callbacks) Opened(c *iphonelink.Conn) iphonelink.Receiver {
-	id := nextID.Add(1)
 	mu.Lock()
+	nextID++
+	id := nextID
 	conns[id] = c
 	mu.Unlock()
 	info, _ := json.Marshal(map[string]string{"address": c.Address(), "fp": c.RemoteFingerprint()})
-	emit(id, eventOpened, info)
+	emit(outOpened, id, info)
 	return receiver{id}
 }
 
-func (callbacks) Log(msg string) { emit(0, eventLog, []byte(msg)) }
+func (callbacks) Log(m string) { emit(outLog, 0, []byte(m)) }
 
-func conn(id int64) *iphonelink.Conn {
+func start(data []byte) (*iphonelink.Server, error) {
+	if len(data) < 8 {
+		return nil, errors.New("a malformed start")
+	}
+	port := int(binary.BigEndian.Uint16(data[0:2]))
+	tries := int(binary.BigEndian.Uint16(data[2:4]))
+	n := int(binary.BigEndian.Uint32(data[4:8]))
+	if 8+n > len(data) {
+		return nil, errors.New("a malformed start")
+	}
+	cert, rawKey := data[8:8+n], data[8+n:]
+	k, err := x509.ParsePKCS8PrivateKey(rawKey)
+	if err != nil {
+		return nil, err
+	}
+	key, ok := k.(*ecdsa.PrivateKey)
+	if !ok {
+		return nil, errors.New("the mesh key isn't EC")
+	}
+	return iphonelink.Listen(port, tries, cert, signer{key}, callbacks{})
+}
+
+func conn(id uint64) *iphonelink.Conn {
 	mu.Lock()
 	defer mu.Unlock()
-	return conns[int64(id)]
+	return conns[id]
 }
 
-// DropletIphoneListen opens the first free UDP port of port..port+tries-1 for browsers,
-// with the mesh certificate (DER). Returns the port, or 0 (the reason went to the log).
-// One server at a time: a second call closes the first.
-//
-//export DropletIphoneListen
-func DropletIphoneListen(port, tries C.int32_t, cert *C.uint8_t, certLen C.int32_t, event C.droplet_event, sign C.droplet_sign) C.int32_t {
-	der := C.GoBytes(unsafe.Pointer(cert), certLen)
-	DropletIphoneStop()
-	mu.Lock()
-	onEvent, onSign = event, sign
-	mu.Unlock()
-	s, err := iphonelink.Listen(int(port), int(tries), der, signer{}, callbacks{})
-	if err != nil {
-		emit(0, eventLog, []byte("iphone: can't listen: "+err.Error()))
-		return 0
+func main() {
+	in := bufio.NewReaderSize(os.Stdin, 64*1024)
+	var server *iphonelink.Server
+	var h [13]byte
+	for {
+		if _, err := io.ReadFull(in, h[:]); err != nil {
+			break // the app quit
+		}
+		n := int(binary.BigEndian.Uint32(h[0:4]))
+		if n < 9 || n-9 > maxFrame {
+			break
+		}
+		data := make([]byte, n-9)
+		if _, err := io.ReadFull(in, data); err != nil {
+			break
+		}
+		id := binary.BigEndian.Uint64(h[5:13])
+		switch h[4] {
+		case inStart:
+			if server != nil {
+				continue
+			}
+			s, err := start(data)
+			if err != nil {
+				emit(outFailed, 0, []byte(err.Error()))
+				continue
+			}
+			server = s
+			var p [2]byte
+			binary.BigEndian.PutUint16(p[:], uint16(s.Port()))
+			emit(outListening, 0, p[:])
+		case inText, inBinary:
+			c := conn(id)
+			if c == nil {
+				continue
+			}
+			// the browser's buffer stays under the high-water mark: this waits (and so does
+			// the app, behind the pipe) while it drains
+			for i := 0; c.Buffered() > highWater && i < 6000; i++ {
+				time.Sleep(5 * time.Millisecond)
+			}
+			var err error
+			if h[4] == inText {
+				err = c.SendText(string(data))
+			} else {
+				err = c.SendBinary(data)
+			}
+			if err != nil {
+				c.Close()
+			}
+		case inClose:
+			if c := conn(id); c != nil {
+				c.Close()
+			}
+		}
 	}
-	mu.Lock()
-	server = s
-	mu.Unlock()
-	return C.int32_t(s.Port())
+	if server != nil {
+		server.Close()
+	}
+	os.Exit(0)
 }
-
-// DropletIphoneStop stops listening and drops every connection.
-//
-//export DropletIphoneStop
-func DropletIphoneStop() {
-	mu.Lock()
-	s := server
-	server = nil
-	mu.Unlock()
-	if s != nil {
-		s.Close()
-	}
-}
-
-// DropletIphoneSend sends one frame (text: UTF-8) on a connection. Returns 0 when it
-// went, -1 when the connection is gone, -2 when it's too large for one frame.
-//
-//export DropletIphoneSend
-func DropletIphoneSend(id C.int64_t, text C.int32_t, data *C.uint8_t, length C.int32_t) C.int32_t {
-	c := conn(int64(id))
-	if c == nil {
-		return -1
-	}
-	b := C.GoBytes(unsafe.Pointer(data), length)
-	if len(b) > 256*1024 {
-		return -2
-	}
-	var err error
-	if text != 0 {
-		err = c.SendText(string(b))
-	} else {
-		err = c.SendBinary(b)
-	}
-	if err != nil {
-		return -1
-	}
-	return 0
-}
-
-// DropletIphoneBuffered is how many bytes wait to go on a connection (-1: it's gone).
-//
-//export DropletIphoneBuffered
-func DropletIphoneBuffered(id C.int64_t) C.int64_t {
-	c := conn(int64(id))
-	if c == nil {
-		return -1
-	}
-	return C.int64_t(c.Buffered())
-}
-
-// DropletIphoneClose ends a connection; its closed event follows.
-//
-//export DropletIphoneClose
-func DropletIphoneClose(id C.int64_t) {
-	if c := conn(int64(id)); c != nil {
-		c.Close()
-	}
-}
-
-func main() {}

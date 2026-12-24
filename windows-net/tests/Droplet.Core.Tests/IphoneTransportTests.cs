@@ -10,9 +10,9 @@ using Droplet.Core.Mesh;
 namespace Droplet.Core.Tests;
 
 /// <summary>
-/// The iPhone link's transport (the Go library, called from .NET). Its browser side is tested
+/// The iPhone link's transport (the Go helper process, driven from .NET). Its browser side is tested
 /// with real browsers by tests/iphone/test_browser.mjs; here, that it loads, listens, and
-/// answers a browser's ICE check signed with the ufrag it chose for this side.
+/// answers a browser's ICE check signed with the ufrag it chose for this side, and goes when the app does.
 /// </summary>
 public sealed class IphoneTransportTests : IDisposable
 {
@@ -22,7 +22,7 @@ public sealed class IphoneTransportTests : IDisposable
 
     static void NeedLibrary()
     {
-        var why = IphoneTransport.Unavailable();
+        var why = IphoneTransport.Find() is null ? $"the iPhone link's helper ({IphoneTransport.HelperName}) wasn't built" : null;
         // CI builds the library and sets this, so a missing one fails there instead of skipping
         if (why is not null && Environment.GetEnvironmentVariable("DROPLET_IPHONE_REQUIRED") == "1")
         {

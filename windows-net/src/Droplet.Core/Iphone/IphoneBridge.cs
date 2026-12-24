@@ -30,15 +30,18 @@ public sealed class IphoneBridge : IIphoneHost, IDisposable
     }
 
     /// <summary>The UDP port it listens on (0 until the transport has started, or with none).</summary>
-    public int Port => transport?.Port ?? 0;
+    public int Port => transport?.Port ?? FixedPort;
+
+    /// <summary>For tests with no transport: the port the QR code says.</summary>
+    internal int FixedPort { get; set; }
 
     /// <summary>The connected iPhones that proved who they are.</summary>
     public IReadOnlyList<IphoneConn> Connected => conns.Keys.Where(c => c.Fp is not null && !c.IsClosed).ToList();
 
     /// <summary>Starts the transport on the first free UDP port from <paramref name="port"/>. Throws <see cref="InvalidOperationException"/> saying why it can't.</summary>
-    internal void Start(int port, int tries)
+    internal void Start(int port, int tries, string? helper = null)
     {
-        transport = IphoneTransport.Start(node.Identity, port, tries, Opened, log);
+        transport = IphoneTransport.Start(node.Identity, port, tries, Opened, log, helper);
     }
 
     /// <summary>A browser's channel opened (the transport, or a test's fake).</summary>

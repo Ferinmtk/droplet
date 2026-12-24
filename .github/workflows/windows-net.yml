@@ -51,8 +51,8 @@ jobs:
         with:
           global-json-file: windows-net/global.json
 
-      # the iPhone link's transport: the Android app's Go code (Pion) as droplet_iphone.dll,
-      # built with the runner's MinGW gcc; the exe and the MSIX carry it
+      # the iPhone link's transport: the Android app's Go code (Pion) as a helper process,
+      # droplet-iphone.exe; the exe and the MSIX carry it
       - uses: actions/setup-go@v5
         with:
           go-version-file: windows-net/iphonelink/go.mod
@@ -60,7 +60,7 @@ jobs:
 
       - name: Build the iPhone link's transport
         shell: bash
-        run: gcc --version | head -1 && ./iphonelink/build.sh
+        run: ./iphonelink/build.sh
 
       - name: Version
         id: version
@@ -84,12 +84,11 @@ jobs:
 
       # The test projects are Microsoft.Testing.Platform apps: run them directly. The interop
       # tests need Linux (the reference agent), so they're left to the Linux job.
-      # the iPhone link's transport first, on its own: it loads a native library
+      # the iPhone link's transport first, on its own: it starts the helper
       - name: iPhone transport tests
         env:
           DROPLET_IPHONE_REQUIRED: '1'
-          GOTRACEBACK: all
-        run: ./tests/Droplet.Core.Tests/bin/Release/net10.0/Droplet.Core.Tests.exe -class Droplet.Core.Tests.IphoneTransportTests -reporter verbose -diagnostics
+        run: ./tests/Droplet.Core.Tests/bin/Release/net10.0/Droplet.Core.Tests.exe -class Droplet.Core.Tests.IphoneTransportTests -reporter verbose
 
       - name: Core tests (unit)
         env:
@@ -218,7 +217,7 @@ jobs:
           go-version-file: windows-net/iphonelink/go.mod
           cache-dependency-path: windows-net/iphonelink/go.sum
 
-      # the iPhone link's transport as libdroplet_iphone.so, so the Core tests load it on Linux
+      # the iPhone link's helper, for Windows and for Linux (the Core tests run it here)
       - name: Build the iPhone link's transport
         run: ./iphonelink/build.sh
 

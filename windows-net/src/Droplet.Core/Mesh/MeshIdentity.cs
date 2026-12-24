@@ -163,6 +163,9 @@ public sealed partial class MeshIdentity : IDisposable
     public byte[] SignDigest(ReadOnlySpan<byte> digest) =>
         key.SignHash(digest, DSASignatureFormat.Rfc3279DerSequence);
 
+    /// <summary>The private key, PKCS#8, for the iPhone link's helper process (handed over its stdin, never written anywhere).</summary>
+    internal byte[] ExportKey() => key.ExportPkcs8PrivateKey();
+
     /// <inheritdoc/>
     public void Dispose()
     {

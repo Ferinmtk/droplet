@@ -167,6 +167,9 @@ public sealed record MeshOptions
 
     /// <summary>The web app the iPhone QR code opens.</summary>
     public string? IphoneAppUrl { get; init; }
+
+    /// <summary>Where the iPhone link's helper process is; null for next to the app.</summary>
+    public string? IphoneHelper { get; init; }
 }
 
 /// <summary>A pairing this device started: what to show while the owner compares the codes.</summary>
@@ -431,7 +434,7 @@ public sealed partial class MeshNode : IMeshServerHandler, IAsyncDisposable
         var first = options.IphonePort ?? Port;
         try
         {
-            bridge.Start(first, first is >= MeshProtocol.DefaultPort and <= 1749 ? 1749 - first + 1 : 1);
+            bridge.Start(first, first is >= MeshProtocol.DefaultPort and <= 1749 ? 1749 - first + 1 : 1, options.IphoneHelper);
             Iphone = bridge;
             IphoneOff = null;
             log.LogInformation("iphone: listening for iPhones on UDP port {Port}", bridge.Port);

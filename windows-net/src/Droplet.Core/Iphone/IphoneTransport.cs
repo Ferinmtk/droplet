@@ -1,6 +1,6 @@
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
 using Droplet.Core.Common;
@@ -48,148 +48,273 @@ public interface IIphoneReceiver
 /// <summary>
 /// The iPhone link's transport (docs/iphone.md §1): a UDP port that answers a browser's
 /// WebRTC connection with no signalling server, as an ICE-lite peer with the mesh
-/// certificate as its DTLS certificate. It's the Android app's Go transport (Pion), built
-/// as a C library (<c>droplet_iphone.dll</c>, from windows-net/iphonelink) and called
-/// here. The mesh key stays in .NET: the library asks it to sign each handshake.
-/// One at a time per process.
+/// certificate as its DTLS certificate. It's the Android app's Go transport (Pion), run as
+/// a helper process (<c>droplet-iphone.exe</c>, from windows-net/iphonelink) that this
+/// talks to over its stdin and stdout; it exits when the app does. A separate process
+/// because Go's runtime and .NET's don't share a process's signals and exceptions well.
 /// </summary>
-public sealed unsafe class IphoneTransport : IDisposable
+public sealed class IphoneTransport : IDisposable
 {
-    const string Lib = "droplet_iphone";
+    const byte InStart = 1, InText = 2, InBinary = 3, InClose = 4;
+    const byte OutLog = 0, OutListening = 1, OutOpened = 2, OutText = 3, OutBinary = 4, OutFailed = 5, OutClosed = 6;
 
-    const int EventLog = 0, EventOpened = 1, EventText = 2, EventBinary = 3, EventClosed = 4;
+    /// <summary>The helper's file name on this platform.</summary>
+    public static string HelperName => OperatingSystem.IsWindows() ? "droplet-iphone.exe" : "droplet-iphone";
 
-    static readonly Lock Gate = new();
-    static IphoneTransport? current;
-
-    readonly MeshIdentity identity;
+    readonly Process process;
+    readonly Stream input;
     readonly Func<IIphoneChannel, IIphoneReceiver?> opened;
     readonly ILogger log;
-    readonly ConcurrentDictionary<long, Channel> channels = new();
+    readonly ConcurrentDictionary<ulong, Channel> channels = new();
+    readonly Lock writeGate = new();
+    readonly TaskCompletionSource<(int Port, string? Error)> started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     int disposed;
 
-    IphoneTransport(MeshIdentity identity, Func<IIphoneChannel, IIphoneReceiver?> opened, ILogger log)
+    IphoneTransport(Process process, Func<IIphoneChannel, IIphoneReceiver?> opened, ILogger log)
     {
-        this.identity = identity;
+        this.process = process;
         this.opened = opened;
         this.log = log;
+        input = process.StandardInput.BaseStream;
     }
 
     /// <summary>The UDP port it listens on.</summary>
     public int Port { get; private set; }
 
     /// <summary>
-    /// Whether the library is here at all (a build without it, or a platform it wasn't built
-    /// for, runs without the iPhone link). Null if it is, else why not.
+    /// Where the helper is: <paramref name="helper"/> if given, else next to the app. Null if
+    /// it isn't there (a build without it runs without the iPhone link).
     /// </summary>
-    public static string? Unavailable()
+    public static string? Find(string? helper = null)
     {
-        try
-        {
-            if (NativeLibrary.TryLoad(Lib, typeof(IphoneTransport).Assembly, null, out var h))
-            {
-                NativeLibrary.Free(h);
-                return null;
-            }
-        }
-        catch (Exception e) when (e is BadImageFormatException or DllNotFoundException)
-        {
-        }
-        return "the iPhone link's library (droplet_iphone) isn't part of this build";
+        var path = helper ?? Path.Combine(AppContext.BaseDirectory, HelperName);
+        return File.Exists(path) ? path : null;
     }
 
     /// <summary>
-    /// Listens on the first free UDP port of <paramref name="port"/> to port+tries-1, with
-    /// the mesh certificate. <paramref name="opened"/> gets each browser's channel once it's
-    /// open and returns who receives from it. Throws <see cref="InvalidOperationException"/>
-    /// saying why it can't.
+    /// Starts the helper and listens on the first free UDP port of <paramref name="port"/> to
+    /// port+tries-1, with the mesh certificate. <paramref name="opened"/> gets each browser's
+    /// channel once it's open and returns who receives from it. Throws
+    /// <see cref="InvalidOperationException"/> saying why it can't.
     /// </summary>
-    public static IphoneTransport Start(MeshIdentity identity, int port, int tries, Func<IIphoneChannel, IIphoneReceiver?> opened, ILogger? log = null)
+    public static IphoneTransport Start(MeshIdentity identity, int port, int tries, Func<IIphoneChannel, IIphoneReceiver?> opened,
+        ILogger? log = null, string? helper = null)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(opened);
-        if (Unavailable() is { } why)
+        var path = Find(helper) ?? throw new InvalidOperationException($"the iPhone link's helper ({HelperName}) isn't part of this build");
+        var info = new ProcessStartInfo(path)
         {
-            throw new InvalidOperationException(why);
-        }
-        var t = new IphoneTransport(identity, opened, log ?? NullLogger.Instance);
-        lock (Gate)
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
+        };
+        Process process;
+        try
         {
-            current?.Dispose();
-            current = t;
-            var der = identity.Der;
-            int got;
-            fixed (byte* p = der)
-            {
-                got = DropletIphoneListen(port, tries, p, der.Length, &OnEvent, &OnSign);
-            }
-            if (got <= 0)
-            {
-                current = null;
-                throw new InvalidOperationException($"no free UDP port from {port} to {port + Math.Max(tries, 1) - 1}");
-            }
-            t.Port = got;
+            process = Process.Start(info) ?? throw new InvalidOperationException("the iPhone link's helper didn't start");
         }
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            throw new InvalidOperationException($"the iPhone link's helper didn't start: {e.Message}", e);
+        }
+        var t = new IphoneTransport(process, opened, log ?? NullLogger.Instance);
+        _ = Task.Run(t.ReadAsync);
+        _ = Task.Run(t.ReadErrorsAsync);
+        var cert = identity.Der;
+        var key = identity.ExportKey();
+        var data = new byte[8 + cert.Length + key.Length];
+        BinaryPrimitives.WriteUInt16BigEndian(data, (ushort)port);
+        BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(2), (ushort)Math.Max(tries, 1));
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(4), (uint)cert.Length);
+        cert.CopyTo(data, 8);
+        key.CopyTo(data, 8 + cert.Length);
+        var wrote = t.Write(InStart, 0, data);
+        CryptographicZero(key, data);
+        if (!wrote)
+        {
+            t.Dispose();
+            throw new InvalidOperationException("the iPhone link's helper stopped at once");
+        }
+        (int Port, string? Error) got;
+        try
+        {
+            got = t.started.Task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+        }
+        catch (TimeoutException)
+        {
+            got = (0, "the iPhone link's helper didn't answer");
+        }
+        if (got.Port <= 0)
+        {
+            t.Dispose();
+            throw new InvalidOperationException(got.Error ?? $"no free UDP port from {port}");
+        }
+        t.Port = got.Port;
         return t;
     }
 
-    /// <summary>Stops listening and drops every connection.</summary>
+    static void CryptographicZero(params byte[][] buffers)
+    {
+        foreach (var b in buffers)
+        {
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(b);
+        }
+    }
+
+    /// <summary>Stops listening, drops every connection and ends the helper.</summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref disposed, 1) != 0)
         {
             return;
         }
-        lock (Gate)
+        try
         {
-            if (current == this)
+            input.Dispose(); // the helper exits when its stdin closes
+            if (!process.WaitForExit(2000))
             {
-                DropletIphoneStop();
-                current = null;
+                process.Kill();
             }
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
+        {
+        }
+        process.Dispose();
+        foreach (var c in channels.Values)
+        {
+            c.Ended();
+        }
+        channels.Clear();
+    }
+
+    bool Write(byte kind, ulong conn, ReadOnlySpan<byte> data)
+    {
+        if (Volatile.Read(ref disposed) != 0)
+        {
+            return false;
+        }
+        var h = new byte[13];
+        BinaryPrimitives.WriteUInt32BigEndian(h, (uint)(9 + data.Length));
+        h[4] = kind;
+        BinaryPrimitives.WriteUInt64BigEndian(h.AsSpan(5), conn);
+        try
+        {
+            lock (writeGate)
+            {
+                input.Write(h);
+                input.Write(data);
+                input.Flush();
+            }
+            return true;
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException)
+        {
+            return false;
         }
     }
 
-    sealed class Channel(long id, string address, string dtlsFp) : IIphoneChannel
+    async Task ReadAsync()
     {
+        var output = process.StandardOutput.BaseStream;
+        var h = new byte[13];
+        try
+        {
+            while (true)
+            {
+                await output.ReadExactlyAsync(h).ConfigureAwait(false);
+                var n = (int)BinaryPrimitives.ReadUInt32BigEndian(h);
+                if (n < 9 || n - 9 > IphoneProtocol.MaxFrame + 64)
+                {
+                    break;
+                }
+                var data = new byte[n - 9];
+                await output.ReadExactlyAsync(data).ConfigureAwait(false);
+                Event(h[4], BinaryPrimitives.ReadUInt64BigEndian(h.AsSpan(5)), data);
+            }
+        }
+        catch (Exception e) when (e is EndOfStreamException or IOException or ObjectDisposedException)
+        {
+        }
+        started.TrySetResult((0, "the iPhone link's helper stopped"));
+        if (Volatile.Read(ref disposed) == 0)
+        {
+            log.LogWarning("iphone: the iPhone link's helper stopped");
+        }
+        foreach (var c in channels.Values)
+        {
+            c.Ended();
+        }
+        channels.Clear();
+    }
+
+    async Task ReadErrorsAsync()
+    {
+        try
+        {
+            while (await process.StandardError.ReadLineAsync().ConfigureAwait(false) is { } line)
+            {
+                log.LogWarning("iphone: {Line}", line);
+            }
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException)
+        {
+        }
+    }
+
+    sealed class Channel(IphoneTransport t, ulong id, string address, string dtlsFp) : IIphoneChannel
+    {
+        int closed;
+
         public IIphoneReceiver? Receiver { get; set; }
 
         public string Address => address;
 
         public string DtlsFp => dtlsFp;
 
-        public long Buffered => Math.Max(0, DropletIphoneBuffered(id));
+        // the helper keeps each browser's buffer under 1 MB, and the pipe holds back the rest
+        public long Buffered => 0;
 
-        public bool SendText(string text)
+        public bool SendText(string text) => Send(InText, Encoding.UTF8.GetBytes(text));
+
+        public bool SendBinary(ReadOnlySpan<byte> data) => Send(InBinary, data);
+
+        bool Send(byte kind, ReadOnlySpan<byte> data) =>
+            Volatile.Read(ref closed) == 0 && data.Length <= IphoneProtocol.MaxFrame && t.Write(kind, id, data);
+
+        public void Close()
         {
-            var b = Encoding.UTF8.GetBytes(text);
-            return Send(b, true);
-        }
-
-        public bool SendBinary(ReadOnlySpan<byte> data) => Send(data, false);
-
-        bool Send(ReadOnlySpan<byte> data, bool text)
-        {
-            fixed (byte* p = data)
+            if (Volatile.Read(ref closed) == 0)
             {
-                return DropletIphoneSend(id, text ? 1 : 0, p, data.Length) == 0;
+                t.Write(InClose, id, []);
             }
         }
 
-        public void Close() => DropletIphoneClose(id);
+        /// <summary>The connection ended: once.</summary>
+        public void Ended()
+        {
+            if (Interlocked.Exchange(ref closed, 1) == 0)
+            {
+                Receiver?.OnClose();
+            }
+        }
     }
 
-    void Event(long conn, int kind, ReadOnlySpan<byte> data)
+    void Event(byte kind, ulong conn, byte[] data)
     {
         switch (kind)
         {
-            case EventLog:
+            case OutLog:
                 log.LogInformation("{Line}", Encoding.UTF8.GetString(data));
                 break;
-            case EventOpened:
+            case OutListening:
+                started.TrySetResult((data.Length >= 2 ? BinaryPrimitives.ReadUInt16BigEndian(data) : 0, null));
+                break;
+            case OutFailed:
+                started.TrySetResult((0, Encoding.UTF8.GetString(data)));
+                break;
+            case OutOpened:
                 {
-                    var info = Json.ParseObject(data.ToArray()) ?? [];
-                    var ch = new Channel(conn, info.Str("address") ?? "", info.Str("fp") ?? "");
+                    var info = Json.ParseObject(data) ?? [];
+                    var ch = new Channel(this, conn, info.Str("address") ?? "", info.Str("fp") ?? "");
                     channels[conn] = ch;
                     try
                     {
@@ -202,78 +327,24 @@ public sealed unsafe class IphoneTransport : IDisposable
                     }
                     break;
                 }
-            case EventText:
+            case OutText:
                 if (channels.TryGetValue(conn, out var t))
                 {
                     t.Receiver?.OnText(Encoding.UTF8.GetString(data));
                 }
                 break;
-            case EventBinary:
+            case OutBinary:
                 if (channels.TryGetValue(conn, out var b))
                 {
-                    b.Receiver?.OnBinary(data.ToArray());
+                    b.Receiver?.OnBinary(data);
                 }
                 break;
-            case EventClosed:
+            case OutClosed:
                 if (channels.TryRemove(conn, out var c))
                 {
-                    c.Receiver?.OnClose();
+                    c.Ended();
                 }
                 break;
         }
     }
-
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    static void OnEvent(long conn, int kind, byte* data, int length)
-    {
-        try
-        {
-            var t = Volatile.Read(ref current);
-            t?.Event(conn, kind, new ReadOnlySpan<byte>(data, Math.Max(0, length)));
-        }
-        catch (Exception)
-        {
-            // never let an exception cross into Go
-        }
-    }
-
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    static int OnSign(byte* digest, int length, byte* output, int capacity)
-    {
-        try
-        {
-            var t = Volatile.Read(ref current);
-            if (t is null)
-            {
-                return 0;
-            }
-            var sig = t.identity.SignDigest(new ReadOnlySpan<byte>(digest, length));
-            if (sig.Length > capacity)
-            {
-                return 0;
-            }
-            sig.CopyTo(new Span<byte>(output, capacity));
-            return sig.Length;
-        }
-        catch (Exception)
-        {
-            return 0;
-        }
-    }
-
-    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    static extern int DropletIphoneListen(int port, int tries, byte* cert, int certLen,
-        delegate* unmanaged[Cdecl]<long, int, byte*, int, void> onEvent, delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> onSign);
-
-    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    static extern void DropletIphoneStop();
-
-    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    static extern int DropletIphoneSend(long conn, int text, byte* data, int length);
-
-    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    static extern long DropletIphoneBuffered(long conn);
-
-    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    static extern void DropletIphoneClose(long conn);
 }
