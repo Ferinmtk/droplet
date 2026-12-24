@@ -161,7 +161,7 @@ class FakeHost(Host):
     def received(self, conn, fid, path):
         self.saved.append((fid, path))
 
-    def downloads(self):
+    def downloads(self, fp=None):
         return self.dl
 
 

@@ -208,8 +208,8 @@ class Bridge(Host):
     def already_received(self, conn: Conn, fid: str) -> bool:
         return self.node.completed.has(conn.fp, fid) is not None
 
-    def downloads(self) -> Path:
-        return self.node.downloads
+    def downloads(self, fp: str | None = None) -> Path:
+        return self.node.downloads_for(fp)
 
     def perm(self, fp: str) -> dict | None:
         return self.node.perm_for(fp)
