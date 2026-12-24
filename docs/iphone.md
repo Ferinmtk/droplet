@@ -427,6 +427,22 @@ link in the app's mesh node like any other (`MeshNode.BrowserLink`).
   messages and files both ways, the clipboard and unpairing.
 - **Size.** The transport adds about 7.5 MB to the APK (64- and 32-bit ARM).
 
+## 4.2 A native iPhone app
+
+`ios/` is a native SwiftUI app that speaks this same protocol as a "browser" peer, so the
+agent and the Android app need no change for it (ios/README.md: how it's built in CI with no
+Mac, and how to install it with SideStore). On top of what the web app does, it finds paired
+devices on the Wi-Fi by their `_droplet-peer._tcp` announcement and keeps their addresses up to
+date. Notes from porting the protocol:
+
+- **Ports.** The announcement's port is the mesh's (TCP); the QR code's `p` is the iPhone port
+  (UDP). They're the same number by default, but nothing ties them, so the app takes only the
+  address from an announcement and keeps the UDP port from the QR code.
+- **Resolving an announcement** to an address, Network.framework opens a TCP connection to the
+  mesh port and closes it at once: the device sees a connection that never starts TLS.
+- **File size.** The web app checks a file's size only at `file-end`; the native app also stops
+  writing once more bytes arrive than the file said.
+
 ## 5. Can Safari do it? (the feasibility question)
 
 **Yes in WebKit, as far as Linux can show it.** The risk was that WebKit
