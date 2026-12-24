@@ -1,0 +1,89 @@
+name: iOS
+
+# Builds the native iPhone app on a macOS runner (there's no Mac anywhere else):
+# generates the Xcode project with XcodeGen, runs DropletKit's tests on a simulator
+# and makes an unsigned .ipa for SideStore, AltStore or Sideloadly to sign. See ios/README.md.
+
+on:
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          brew install xcodegen
+          xcodebuild -version
+          xcodegen --version
+
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Pick a simulator
+        id: sim
+        run: |
+          SIM=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          ids = [x["udid"] for rt, xs in sorted(d.items(), reverse=True) if "iOS" in rt for x in xs if x["name"].startswith("iPhone")]
+          print(ids[0])')
+          echo "id=$SIM" >> "$GITHUB_OUTPUT"
+          echo "simulator: $SIM"
+
+      - name: DropletKit tests (simulator)
+        working-directory: ios/DropletKit
+        run: |
+          status=0
+          xcodebuild test -scheme DropletKit -destination "id=${{ steps.sim.outputs.id }}" > ../../dropletkit-test.log 2>&1 || status=$?
+          grep -E "Test Case .*(passed|failed)|error:|Executed|\*\* TEST" ../../dropletkit-test.log || tail -80 ../../dropletkit-test.log
+          exit $status
+
+      - name: Build the app (device, unsigned)
+        working-directory: ios
+        run: |
+          status=0
+          xcodebuild build -project Droplet.xcodeproj -scheme droplet -configuration Release \
+            -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            > ../app-build.log 2>&1 || status=$?
+          grep -E "error:|\*\* BUILD" ../app-build.log || tail -80 ../app-build.log
+          exit $status
+
+      - name: Make the unsigned .ipa
+        working-directory: ios
+        run: |
+          APP=build/Build/Products/Release-iphoneos/droplet.app
+          test -d "$APP/Frameworks/WebRTC.framework" || { echo "WebRTC.framework isn't embedded"; ls -R "$APP" | head -50; exit 1; }
+          plutil -p "$APP/Info.plist" | grep -E "CFBundleIdentifier|CFBundleDisplayName|MinimumOSVersion"
+          mkdir -p ipa/Payload && cp -R "$APP" ipa/Payload/
+          (cd ipa && zip -qry ../droplet-ios-unsigned.ipa Payload)
+          ls -lh droplet-ios-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: droplet-ios-unsigned
+          path: ios/droplet-ios-unsigned.ipa
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-logs
+          path: "*.log"
