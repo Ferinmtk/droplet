@@ -7,14 +7,14 @@ import Foundation
 /// share there as a job: a folder in `Outbox/` with the files and a `job.json`. The app sends
 /// the jobs when it's open and connected, then deletes them.
 ///
-/// The group's id is `group.dev.droplet.app` in `project.yml`, but SideStore and AltStore
+/// The group's id is `group.dev.droplet.app` in `project.yml`. SideStore and AltStore
 /// sign with a free Apple ID by giving the app a new id (`dev.droplet.app.<TEAMID>`) and the
 /// group too (`group.dev.droplet.app.<TEAMID>`). So the group is looked up at run time:
 /// first in the provisioning profile the app was signed with, then from the bundle id.
 enum SharedBox {
     static let baseGroup = "group.dev.droplet.app"
 
-    /// The container, or nil when there's no App Group (a build that wasn't signed with one).
+    /// The container. Nil when there's no App Group (a build that wasn't signed with one).
     static let container: URL? = {
         let fm = FileManager.default
         for id in groupCandidates() {

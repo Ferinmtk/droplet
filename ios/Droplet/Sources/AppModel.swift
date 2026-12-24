@@ -112,7 +112,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// A file on its way in or out, or shared things still being sent.
+    /// A file on its way in or out. Or shared things still being sent.
     private var busy: Bool {
         !draining.isEmpty || transfers.values.contains { $0.contains { $0.ended == nil } }
     }

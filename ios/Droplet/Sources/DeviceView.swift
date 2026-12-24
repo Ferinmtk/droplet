@@ -329,7 +329,7 @@ struct UnevenRounded: Shape {
     }
 }
 
-/// A received file: Save (to Photos for a photo or video, or to Files) or Share.
+/// A received file: Save (to Photos for a photo or video; else to Files) or Share.
 struct ReceivedRow: View {
     @EnvironmentObject var model: AppModel
     let file: ReceivedFile

@@ -21,7 +21,7 @@ final class ShareViewController: UIViewController {
     }
 
     /// Extensions can't open apps through the normal API. The extension's own UIApplication
-    /// is on the responder chain, though, and answers `openURL:options:completionHandler:`.
+    /// is on the responder chain though. It answers `openURL:options:completionHandler:`.
     /// If iOS ever refuses, the job still waits for the next time droplet opens.
     private func openApp(_ url: URL) -> Bool {
         let sel = NSSelectorFromString("openURL:options:completionHandler:")

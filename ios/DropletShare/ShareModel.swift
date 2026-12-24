@@ -141,7 +141,7 @@ final class ShareModel: ObservableObject {
         throw CocoaError(.fileReadUnknown)
     }
 
-    /// The type to load the file as, or nil when it isn't a file. The provider lists its types
+    /// The type to load the file as (nil when it isn't a file). The provider lists its types
     /// best first: Photos offers the original (HEIC, RAW, the video) before a converted JPEG,
     /// so the first image or video type wins.
     nonisolated static func fileType(_ p: NSItemProvider) -> UTType? {
