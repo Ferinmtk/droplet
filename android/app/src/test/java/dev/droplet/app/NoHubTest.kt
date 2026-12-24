@@ -377,7 +377,12 @@ class NoHubTest {
         val row = home.findViewById<LinearLayout>(R.id.received).getChildAt(0)
         assertEquals("notes.txt", row.findViewById<TextView>(R.id.title).text.toString())
         assertTrue(row.findViewById<TextView>(R.id.sub).text.toString().startsWith("from linux-a"))
-        assertEquals("linux-a sent a file | Download/droplet/notes.txt", notificationText(0, "file-Download/droplet/notes.txt"))
+        // the file's name and size, not its folder, and Open and Share
+        val note = notificationText(0, "file-Download/droplet/notes.txt").orEmpty()
+        assertTrue(note, note.startsWith("Dropped in from linux-a | notes.txt · ") && "22" in note)
+        val fileNote = shadowOf(app.getSystemService(NotificationManager::class.java)).activeNotifications
+            .first { it.tag == "file-Download/droplet/notes.txt" }.notification
+        assertEquals(listOf("Open", "Share"), fileNote.actions.map { it.title.toString() })
         row.performClick()
         val view = shadowOf(home).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, view.action)

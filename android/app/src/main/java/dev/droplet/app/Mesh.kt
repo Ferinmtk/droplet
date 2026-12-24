@@ -731,22 +731,16 @@ object Mesh {
         }
 
         override fun saveFile(entry: TrustList.Entry, part: File, name: String, mime: String): String {
+            val bytes = part.length()
             val saved = saver(app, part, name, mime)
             // the home screen lists it under Received
+            val fileName = saved.where.substringAfterLast('/')
             runCatching {
-                Received.add(Received.Item(saved.where.substringAfterLast('/'), entry.name, entry.fp, saved.uri?.toString(),
+                Received.add(Received.Item(fileName, entry.name, entry.fp, saved.uri?.toString(),
                     mime, saved.where, System.currentTimeMillis()))
             }
             bump()
-            val view = saved.uri?.let {
-                Intent(Intent.ACTION_VIEW).setDataAndType(it, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            notify("file-${saved.where}", NotificationCompat.Builder(app, Notifs.CH_INBOX)
-                .setSmallIcon(R.drawable.ic_drop)
-                .setContentTitle(app.getString(R.string.mesh_file_from, entry.label))
-                .setContentText(saved.where)
-                .setAutoCancel(true)
-                .apply { view?.let { setContentIntent(activity(it, saved.where.hashCode())) } })
+            notify("file-${saved.where}", fileNotification(entry.label, fileName, bytes, mime, saved.uri, saved.where.hashCode()))
             return saved.where
         }
 
@@ -854,6 +848,50 @@ object Mesh {
     private fun notify(tag: String, b: NotificationCompat.Builder) {
         if (Notifs.allowed(app)) NotificationManagerCompat.from(app).notify(tag, 0, b.setColor(0xFF7C3AED.toInt()).build())
     }
+
+    /**
+     * "Dropped in from slim": the file's name and size, a preview for photos and videos,
+     * and Open and Share. Several files from one device stack in one group.
+     */
+    private fun fileNotification(from: String, fileName: String, bytes: Long, mime: String,
+                                 uri: android.net.Uri?, code: Int): android.app.Notification {
+        val b = NotificationCompat.Builder(app, Notifs.CH_INBOX)
+            .setSmallIcon(R.drawable.ic_drop)
+            .setColor(androidx.core.content.ContextCompat.getColor(app, R.color.primary))
+            .setContentTitle(app.getString(R.string.mesh_file_from, from))
+            .setContentText(if (bytes > 0) "$fileName · ${android.text.format.Formatter.formatShortFileSize(app, bytes)}" else fileName)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setGroup("droplet-files-$from")
+            .setAutoCancel(true)
+        if (uri != null) {
+            val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val share = Intent.createChooser(Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)
+            b.setContentIntent(activity(view, code))
+            b.addAction(0, app.getString(R.string.mesh_file_open), activity(view, code + 1))
+            b.addAction(0, app.getString(R.string.mesh_file_share), activity(share, code + 2))
+            val thumb = if (mime.startsWith("image/") || mime.startsWith("video/")) preview(uri, mime) else null
+            if (thumb != null) {
+                b.setLargeIcon(thumb)
+                b.setStyle(NotificationCompat.BigPictureStyle().bigPicture(thumb).bigLargeIcon(null as android.graphics.Bitmap?))
+            }
+        }
+        return b.build()
+    }
+
+    /** A small preview of a received photo or video, or null if it can't be read. */
+    private fun preview(uri: android.net.Uri, mime: String): android.graphics.Bitmap? = runCatching {
+        if (Build.VERSION.SDK_INT >= 29) {
+            app.contentResolver.loadThumbnail(uri, android.util.Size(768, 768), null)
+        } else if (mime.startsWith("image/")) {
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            app.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= 768 && bounds.outHeight / (sample * 2) >= 768) sample *= 2
+            val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+            app.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+        } else null
+    }.getOrNull()
 
     private fun activity(intent: Intent, code: Int): PendingIntent =
         PendingIntent.getActivity(app, code, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
