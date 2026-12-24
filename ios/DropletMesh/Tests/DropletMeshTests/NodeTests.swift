@@ -191,23 +191,22 @@ final class NodeTests: NodeTestCase {
     }
 
     func testCancelAFileFromTheReceiver() async throws {
-        let (a, _) = try node("send-a", maxRate: 1 << 20)   // slow enough to cancel part-way
-        let (b, _) = try node("recv-b")
+        // the one that asked to pair knows where the other is, so it sends
+        let (a, _) = try node("recv-a")
+        let (b, _) = try node("send-b", maxRate: 1 << 20)   // slow enough to cancel part-way
         try await a.start()
         try await b.start()
         try await pair(b, with: a)
         let f = tmp.appendingPathComponent("slow.bin")
         randomFile(f, megabytes: 8)
-        let job = try a.sendFile(b.fingerprint, f)
-        try await waitFor("the transfer starts", timeout: 30) { b.currentTransfers.contains { $0.id == job.id && $0.state == .active } }
-        _ = try? b.cancel(job.id)
-        try await waitFor("the sender hears", timeout: 30) {
-            let s = a.outbox.get(job.id)?.state
-            return s == .cancelled || s == .done
-        }
-        if a.outbox.get(job.id)?.state == .cancelled {
-            let parts = (try? FileManager.default.contentsOfDirectory(atPath: b.incomingDir.path)) ?? []
-            XCTAssertFalse(parts.contains { $0.hasSuffix(".part") }, "the partial file is gone")
-        }
+        let job = try b.sendFile(a.fingerprint, f)
+        try await waitFor("the transfer starts", timeout: 30) { a.currentTransfers.contains { $0.id == job.id && $0.state == .active && $0.done > 0 } }
+        XCTAssertEqual(try a.cancel(job.id), job.id)
+        try await waitFor("the sender hears", timeout: 30) { b.outbox.get(job.id)?.state == .cancelled }
+        XCTAssertEqual(b.outbox.get(job.id)?.error, "recv-a cancelled it")
+        try await waitFor("cancelled here", timeout: 10) { a.currentTransfers.contains { $0.id == job.id && $0.state == .cancelled } }
+        let parts = (try? FileManager.default.contentsOfDirectory(atPath: a.incomingDir.path)) ?? []
+        XCTAssertFalse(parts.contains { $0.contains(job.id) }, "the partial file is gone")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: a.config.downloads.appendingPathComponent("slow.bin").path))
     }
 }
