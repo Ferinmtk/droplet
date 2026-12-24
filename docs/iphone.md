@@ -25,10 +25,10 @@ and it's what this uses.
   same 4-digit code check as everywhere else in droplet.
 
 Limits, by design: an iPhone pairs with computers and Android phones, not with another iPhone
-(neither can listen); the QR code is scanned again if the computer's
-address changes; the app works while it's open (iOS suspends web apps in
-the background, so no notifications yet); and it isn't a share-sheet
-target (iOS doesn't let web apps be one).
+(neither can listen); a device's new address reaches the app only from
+a device it's connected to (§3.6), else the QR code is scanned again; the
+app works while it's open (iOS suspends web apps in the background, so no
+notifications yet); and it isn't a share-sheet target (iOS doesn't let web apps be one).
 
 ## 1. Connecting with no signalling server
 
@@ -94,7 +94,8 @@ Then:
   seconds); one that hasn't opened its channel 20 s after its first check
   is dropped; at most 8 at once.
 - The QR code lists up to three LAN addresses and a tailnet address; the
-  app tries them in turn, and puts first the one that worked.
+  app tries them in turn, and puts first the one that worked. A device it's
+  connected to can tell it newer ones (§3.6).
 
 ## 2. The QR code
 
@@ -325,6 +326,53 @@ docs/mesh.md §9.9, over the channel. Each side enforces its own settings.
   paused). The computer holds what it would send (`waiting: iPhone paused
   sharing with you`) until `{"t":"perm","paused":false}`.
 
+### 3.6 Addresses: finding a device whose address changed
+
+Safari can't look devices up on the LAN (no mDNS), so the app only knows
+the addresses in the QR code and those it has connected to. When a phone's
+Wi-Fi address changes (its router gave it a new one), the app would keep
+trying the old one. So a device the app *is* connected to tells it where
+its other devices are now.
+
+Both sides say `"addresses"` in their features (`auth`, `welcome`). Then:
+
+```
+S → {"t":"addresses","peers":[{"fp":<64 hex>,"a":["192.168.8.11"],"p":1739}, …]}
+C → {"t":"addresses","ask":[<64 hex>, …]}
+```
+
+- **Its own addresses, on connect.** Right after `welcome` the device sends
+  `peers` with one entry: itself (its fingerprint, its current addresses and
+  its UDP port for the app).
+- **The others, when asked.** The app asks with the fingerprints of the
+  other devices it's paired with (at most 32). The device answers with
+  itself first, then each asked device that it trusts too (paired or from
+  the hub's roster; never a browser) and knows an address for: from an open
+  link, from mDNS, then from its trust list. `p` for another device is the
+  port it announces on the mesh (the same number as its UDP port, unless
+  that one was taken).
+- **What's never shared.** A device the app didn't ask about: the app only
+  learns about devices it already holds the fingerprint of. A fingerprint is
+  not a secret (mDNS announces it), so another device's addresses go only to
+  an iPhone its owner said is **their own device**, and not while it's
+  paused (§3.5); someone else's iPhone gets the sender's own entry only.
+  Only private IPv4 addresses (10/8, 172.16/12, 192.168/16) and tailnet ones
+  (100.64/10). At most 16 entries of at most 4 addresses each; one answer at
+  most every 5 s.
+- **The app** takes an entry only for a fingerprint it's paired with,
+  checks every address and port the same way, and adds the addresses after
+  the one that last worked (so that one is still tried first, then the new
+  ones, then the older ones; 8 at most). It asks again, at most every 20 s,
+  when a device it isn't connected to can't be reached, and tries a device
+  again at once when it learns a new address for it. DTLS still pins each
+  device's certificate, so a wrong address can only fail, never reach
+  someone else.
+
+The Linux and Mac agent and the Android app have it; the Windows app and
+the native iPhone app don't yet. A device without the feature ignores the
+`ask`, and an app without it never sends one; an older app ignores `addresses`, as it does any type it doesn't
+know.
+
 ## 4. The computer's side
 
 `agent/droplet_agent/webrtc/`:
@@ -505,6 +553,9 @@ a browser with another key refused, and unpairing from the computer.
 ```sh
 # unit tests (protocol, pairing, keys, QR)
 python -m pytest agent/tests/test_webrtc.py
+
+# the web app's address updates (§3.6)
+node --test agent/tests/webapp_addresses.mjs
 
 # end to end, in WebKit and Chromium (one at a time)
 npm install playwright@1.64 && npx playwright install webkit chromium-headless-shell

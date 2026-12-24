@@ -369,7 +369,7 @@ from test_webrtc import iphone  # noqa: E402,F401
 def test_the_iphone_hears_the_features_and_a_rename_and_renames_itself(iphone):
     a, node, fp, ch, send, written = iphone()
     welcome = next(m for m in ch.json() if m["t"] == "welcome")
-    assert welcome["features"] == ["cancel", "link", "rename"]
+    assert welcome["features"] == ["cancel", "link", "rename", "addresses"]
     node.rename("slim")
     assert wait_for(lambda: {"t": "rename", "name": "slim"} in ch.json())
     send({"t": "rename", "name": "Ann's  new iPhone"})

@@ -3,9 +3,9 @@
 // used from the next start. Bump VERSION when the list of files changes, and with each
 // new version of the app, so installed iPhones fetch all of it again.
 
-const VERSION = "droplet-app-v6";
+const VERSION = "droplet-app-v7";
 const SHELL = [
-  "./", "index.html", "app.css", "app.js", "rtc.js", "proto.js", "crypto.js", "store.js", "scan.js",
+  "./", "index.html", "app.css", "app.js", "rtc.js", "proto.js", "crypto.js", "store.js", "scan.js", "addresses.js",
   "vendor/jsQR.js", "manifest.webmanifest",
   "fonts/plus-jakarta-sans.woff2", "fonts/bricolage-grotesque-800.woff2",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png",

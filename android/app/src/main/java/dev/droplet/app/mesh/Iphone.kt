@@ -37,13 +37,19 @@ import java.util.concurrent.TimeUnit
  * as in docs/mesh.md §9.3, holding the one-time token from a QR code this
  * phone is showing. Then text, links, rings, the clipboard and files go as
  * docs/iphone.md §3.3–3.5 says.
+ *
+ * Addresses (§3.6), when both sides have the "addresses" feature: Safari
+ * can't use mDNS, so this phone tells the app where its other devices are now.
+ *
+ *     S → {"t":"addresses","peers":[{"fp","a":[<IPv4>, …],"p":<UDP port>}, …]}   (itself first)
+ *     C → {"t":"addresses","ask":[<fp>, …]}
  */
 object Iphone {
     const val PROTOCOL_VERSION = 1
     const val DEFAULT_PORT = 1739            // UDP: the mesh's TCP port number
     const val APP_URL = "https://droplet.noxeratech.com/app/"
     const val TOKEN_TTL_MS = 600_000L        // a QR code lets a browser ask to pair for this long
-    val FEATURES = listOf("cancel", "link", "rename")
+    val FEATURES = listOf("cancel", "link", "rename", "addresses")
 
     const val CHUNK = 16 * 1024              // data per binary frame (plus the 8-byte id)
     const val HIGH_WATER = 1024 * 1024L      // stop sending while this much is buffered
@@ -52,6 +58,40 @@ object Iphone {
     const val AUTH_TIMEOUT_MS = 30_000L      // an unauthenticated channel that isn't pairing closes after this
     const val ACK_TIMEOUT_MS = 60_000L
     val FILE_ID = Regex("^[0-9a-f]{32}$")
+    val FP = Regex("^[0-9a-f]{64}$")
+    const val ASK_MAX = 32                   // fingerprints the app may ask about at once
+    const val PEERS_MAX = 16                 // entries in one "addresses"
+    const val ADDRESSES_EACH = 4             // addresses in one entry
+    const val ADDRESSES_EVERY_MS = 5_000L    // between two answers to an ask
+
+    private val IPV4 = Regex("^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$")
+
+    /** Whether [a] may be told to the app: a private (LAN) or tailnet IPv4 address. */
+    fun shareable(a: String): Boolean {
+        val m = IPV4.matchEntire(a) ?: return false
+        val parts = m.groupValues.drop(1)
+        if (parts.any { it.length > 1 && it.startsWith("0") }) return false
+        val o = parts.map { it.toInt() }
+        if (o.any { it > 255 }) return false
+        return o[0] == 10 || (o[0] == 172 && o[1] in 16..31) || (o[0] == 192 && o[1] == 168) ||
+            (o[0] == 100 && o[1] in 64..127)
+    }
+
+    /** The addresses of [items] that may be told to the app, no repeats, [ADDRESSES_EACH] at most. */
+    fun shareable(items: List<String>): List<String> = items.filter { shareable(it) }.distinct().take(ADDRESSES_EACH)
+
+    /** One entry of an "addresses" message, or null if there's nothing in it to tell. */
+    fun addressEntry(fp: String, addresses: List<String>, port: Int?): JSONObject? {
+        val a = shareable(addresses)
+        if (!FP.matches(fp) || a.isEmpty()) return null
+        return JSONObject().put("fp", fp).put("a", JSONArray(a)).apply { if (port != null && port in 1..65535) put("p", port) }
+    }
+
+    /** The fingerprints an app asked about: 64 lowercase hex each, no repeats, [ASK_MAX] at most. */
+    fun cleanAsk(v: Any?): List<String> {
+        val a = v as? JSONArray ?: return emptyList()
+        return (0 until a.length()).mapNotNull { a.opt(it) as? String }.filter { FP.matches(it) }.distinct().take(ASK_MAX)
+    }
 
     fun encode(msg: JSONObject): String = msg.toString()
 
@@ -113,6 +153,8 @@ interface IphoneHost {
                  done: Long? = null, state: String? = null, error: String? = null)
     /** The name the browser says it has now: null, or the name it's known by here. */
     fun renamed(conn: IphoneConn, fp: String, name: Any?): String?
+    /** "addresses" entries for the app (fp, addresses, port): this phone first, then those of [ask] it may tell (§3.6). */
+    fun addressesFor(conn: IphoneConn, ask: List<String>): List<Triple<String, List<String>, Int?>> = emptyList()
     fun schedule(delayMs: Long, run: () -> Unit)
     fun log(msg: String)
 }
@@ -157,6 +199,7 @@ class IphoneConn(private val host: IphoneHost, val channel: IphoneChannel) {
     private val incoming = ConcurrentHashMap<String, Incoming>()     // the first 16 hex of the id
     private val waiting = ConcurrentHashMap<String, Wait>()
     private val sendLock = Any()
+    @Volatile private var answered = 0L     // when an ask for addresses was last answered
 
     // --- sending ------------------------------------------------------------------
 
@@ -233,6 +276,10 @@ class IphoneConn(private val host: IphoneHost, val channel: IphoneChannel) {
                         cancelled(msg)
                         host.deliver(this, msg)
                     }
+                    "addresses" -> if (msg.has("ask") && System.currentTimeMillis() - answered >= Iphone.ADDRESSES_EVERY_MS) {
+                        answered = System.currentTimeMillis()
+                        sendAddresses(Iphone.cleanAsk(msg.opt("ask")))
+                    }
                     "text", "unpair", "ring", "ring-stop", "perm", "link", "rename" -> host.deliver(this, msg)
                     "clip" -> if (msg.opt("text") is String) host.deliver(this, msg)
                         else (msg.opt("id") as? String)?.let { send(JSONObject().put("t", "nack").put("id", it.take(64)).put("error", "no text")) }
@@ -279,6 +326,26 @@ class IphoneConn(private val host: IphoneHost, val channel: IphoneChannel) {
         send(welcome)
         host.log("iphone: ${entry.name} connected from $address")
         host.authenticated(this)
+        sendAddresses(emptyList())
+    }
+
+    /** Tells the app this phone's addresses, and those of the devices in [ask] it may know (§3.6). */
+    fun sendAddresses(ask: List<String>): Boolean {
+        val me = fp ?: return false
+        if ("addresses" !in features) return false
+        val found = runCatching { host.addressesFor(this, ask.filter { it != me }) }.getOrElse {
+            host.log("iphone: finding addresses for $name: $it")
+            emptyList()
+        }
+        val peers = JSONArray()
+        val seen = HashSet<String>()
+        for ((f, a, p) in found) {
+            if (peers.length() >= Iphone.PEERS_MAX) break
+            val e = Iphone.addressEntry(f, a, p) ?: continue
+            if (seen.add(f)) peers.put(e)
+        }
+        if (peers.length() == 0) return false
+        return send(JSONObject().put("t", "addresses").put("peers", peers))
     }
 
     private fun pair(msg: JSONObject) {
@@ -610,6 +677,27 @@ class IphoneBridge(private val node: MeshNode, private val host: MeshHost, priva
         val e = node.trust.rename(fp, name) ?: return null
         host.log("iphone: the iPhone is called ${e.name} now")
         return e.name
+    }
+
+    /**
+     * This phone's addresses, then the asked devices' it knows (docs/iphone.md §3.6). Nothing
+     * while the iPhone or everything is paused. Other devices only to an iPhone that's your own,
+     * and only ones this phone trusts too (never a browser): a fingerprint is no secret (mDNS
+     * announces it), so asking proves nothing by itself.
+     */
+    override fun addressesFor(conn: IphoneConn, ask: List<String>): List<Triple<String, List<String>, Int?>> {
+        val me = node.trust.get(conn.fp) ?: return emptyList()
+        if (me.paused || node.pausedAll) return emptyList()
+        val out = mutableListOf(Triple(node.identity.fp, addresses(), port.takeIf { it > 0 }))
+        if (me.isOther) return out
+        for (fp in ask) {
+            if (fp == node.identity.fp || fp == conn.fp) continue
+            val e = node.trust.get(fp) ?: continue
+            if (e.isBrowser) continue
+            val (found, p) = node.knownAddresses(e)
+            out += Triple(fp, found, p ?: e.port ?: Iphone.DEFAULT_PORT)
+        }
+        return out
     }
 
     override fun schedule(delayMs: Long, run: () -> Unit) {

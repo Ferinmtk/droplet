@@ -22,12 +22,14 @@ on:
     paths:
       - 'agent/**'
       - 'agent_dist.py'
+      - 'site/app/**'
       - '.github/workflows/agent.yml'
     tags: ['v*']
   pull_request:
     paths:
       - 'agent/**'
       - 'agent_dist.py'
+      - 'site/app/**'
       - '.github/workflows/agent.yml'
   workflow_dispatch:
     inputs:
@@ -74,6 +76,15 @@ jobs:
           python -m pytest -q --log-level=DEBUG
           -o 'log_format=%(relativeCreated)6.0fms %(threadName)s %(name)s: %(message)s'
           agent/tests
+
+      - uses: actions/setup-node@v4
+        if: matrix.python == '3.12'
+        with:
+          node-version: '22'
+
+      - name: The web app's address updates (Node)
+        if: matrix.python == '3.12'
+        run: node --test agent/tests/webapp_addresses.mjs
 
       - name: Check install.sh
         if: matrix.python == '3.12'

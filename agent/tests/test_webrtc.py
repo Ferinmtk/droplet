@@ -433,7 +433,7 @@ def iphone(tmp_path, monkeypatch):
     monkeypatch.setattr(mediastate, "available", lambda: (True, "fake"))
     made = []
 
-    def start(clipboard_sync=True):
+    def start(clipboard_sync=True, features=None, addresses=("127.0.0.1",)):
         cfg = config.load()
         cfg["device"]["name"] = "t15"
         cfg["caps"]["clipboard"] = clipboard_sync
@@ -449,7 +449,7 @@ def iphone(tmp_path, monkeypatch):
 
         base = tmp_path / "node"
         node = MeshNode(AgentHost(), config_dir=base / "cfg", data_dir=base / "data", downloads=base / "dl",
-                        port=0, announce=False, control=False, local_addresses=lambda: ["127.0.0.1"],
+                        port=0, announce=False, control=False, local_addresses=lambda: list(addresses),
                         dry_run=True, gateways=lambda: [])
         node.start()
         a.peers_broadcast = node.broadcast
@@ -463,7 +463,10 @@ def iphone(tmp_path, monkeypatch):
         assert wait_for(lambda: ch.json())
         sig = b.sign(auth_transcript(b.fp, node.identity.fp, DTLS, ch.json()[0]["nonce"]))
         conn = next(iter(bridge.conns))
-        bridge.listener.call(conn.message, json.dumps({"t": "auth", "key": b.b64, "sig": sig}))
+        auth = {"t": "auth", "key": b.b64, "sig": sig}
+        if features is not None:
+            auth["features"] = features
+        bridge.listener.call(conn.message, json.dumps(auth))
         assert wait_for(lambda: node.open_link(b.fp) is not None)
 
         def send(msg):
@@ -578,6 +581,110 @@ def test_an_iphone_that_isnt_connected_is_said_so(iphone):
     assert wait_for(lambda: node.open_link(fp) is None)
     with pytest.raises(NoRoute, match="open droplet on it"):
         node.clip(fp, "hello")
+
+
+# --- addresses (docs/iphone.md §3.6) ---------------------------------------------------------
+
+def test_only_private_and_tailnet_ipv4_addresses_are_shareable():
+    got = protocol.shareable(["192.168.8.11", "8.8.8.8", "127.0.0.1", "169.254.1.2", "10.1.2.3", "fd00::1",
+                              "100.101.102.103", "172.20.0.5", "172.32.0.1", "nonsense", "192.168.8.11"])
+    assert got == ["192.168.8.11", "10.1.2.3", "100.101.102.103", "172.20.0.5"]
+    assert protocol.address_entry("ab" * 32, ["8.8.8.8"], 1739) is None
+    assert protocol.address_entry("AB" * 32, ["10.0.0.1"], 1739) is None
+    assert protocol.address_entry("ab" * 32, ["10.0.0.1"], True) == {"fp": "ab" * 32, "a": ["10.0.0.1"]}
+    asked = protocol.clean_ask(["ab" * 32, "ab" * 32, "x", 5] + [f"{i:064x}" for i in range(40)])
+    assert asked[0] == "ab" * 32 and len(asked) == protocol.ASK_MAX and protocol.clean_ask("nope") == []
+
+
+def addresses_sent(ch):
+    return [m for m in ch.json() if m["t"] == "addresses"]
+
+
+def test_an_app_without_the_feature_gets_no_addresses(tmp_path):
+    async def go():
+        host, ch, conn = authed(tmp_path, Browser())
+        host.addresses_for = lambda conn, ask: [{"fp": host.own.fp, "a": ["192.168.1.20"], "p": 1739}]
+        conn.message(json.dumps({"t": "addresses", "ask": ["ab" * 32]}))
+        assert addresses_sent(ch) == []
+    asyncio.run(go())
+
+
+def test_the_connection_caps_and_cleans_what_the_host_finds(tmp_path):
+    async def go():
+        b = Browser()
+        host, ch, conn = make(tmp_path)
+        host.trusted[b.fp] = make_browser_entry(name="iPhone", key=b.b64)
+        asks = []
+
+        def found(conn, ask):
+            asks.append(ask)
+            return [{"fp": host.own.fp, "a": ["192.168.1.20", "8.8.8.8"], "p": 1739}] + \
+                [{"fp": f"{i:064x}", "a": ["10.0.0.1", "10.0.0.2", "10.0.0.3", "10.0.0.4", "10.0.0.5"], "p": 1740}
+                 for i in range(1, 30)] + [{"fp": "nope", "a": ["10.0.0.1"]}]
+        host.addresses_for = found
+        conn.opened()
+        sig = b.sign(auth_transcript(b.fp, host.own.fp, DTLS, ch.json()[0]["nonce"]))
+        conn.message(json.dumps({"t": "auth", "key": b.b64, "sig": sig, "features": ["addresses"]}))
+        assert "addresses" in ch.json()[-2]["features"]       # the welcome
+        first = addresses_sent(ch)[-1]["peers"]
+        assert asks == [[]] and first[0] == {"fp": host.own.fp, "a": ["192.168.1.20"], "p": 1739}
+        # an ask: the browser's own fingerprint is never asked about, and the answer is capped
+        conn.message(json.dumps({"t": "addresses", "ask": [b.fp, "cd" * 32]}))
+        assert asks[-1] == ["cd" * 32]
+        peers = addresses_sent(ch)[-1]["peers"]
+        assert len(peers) == protocol.PEERS_MAX and all(len(p["a"]) <= protocol.ADDRESSES_EACH for p in peers)
+        # a second ask straight away isn't answered
+        n = len(addresses_sent(ch))
+        conn.message(json.dumps({"t": "addresses", "ask": ["cd" * 32]}))
+        assert len(addresses_sent(ch)) == n
+    asyncio.run(go())
+
+
+def test_addresses_before_auth_are_ignored(tmp_path):
+    async def go():
+        host, ch, conn = make(tmp_path)
+        host.addresses_for = lambda conn, ask: [{"fp": host.own.fp, "a": ["192.168.1.20"]}]
+        conn.opened()
+        conn.message(json.dumps({"t": "addresses", "ask": []}))
+        assert addresses_sent(ch) == []
+    asyncio.run(go())
+
+
+def paired_peer(tmp_path, node, name, lan=(), port=1739, tailnet_ip=None):
+    from droplet_agent.mesh.trust import make_entry
+    ident = load_or_create(tmp_path / name)
+    node.trust.add_paired(make_entry(peer_id=ident.fp[:16], name=name, cert_pem=ident.cert_pem, source="paired",
+                                     lan=list(lan), port=port, tailnet_ip=tailnet_ip))
+    return ident.fp
+
+
+def test_the_computer_tells_its_own_iphone_where_its_other_devices_are(iphone, tmp_path):
+    a, node, fp, ch, send, written = iphone(features=["addresses"], addresses=("192.168.8.2", "100.64.1.2"))
+    assert wait_for(lambda: addresses_sent(ch))
+    assert addresses_sent(ch)[0]["peers"] == [{"fp": node.identity.fp, "a": ["192.168.8.2", "100.64.1.2"],
+                                               "p": node.webrtc.listener.port}]
+    phone = paired_peer(tmp_path, node, "pixel", lan=["192.168.8.11", "8.8.4.4"], port=1740, tailnet_ip="100.64.9.9")
+    stranger = paired_peer(tmp_path, node, "stranger", lan=["192.168.8.30"])
+    other_iphone = Browser()
+    node.trust.add_browser(make_browser_entry(name="Bob's iPhone", key=other_iphone.b64))
+    send({"t": "addresses", "ask": [phone, other_iphone.fp, "ef" * 32]})
+    assert wait_for(lambda: len(addresses_sent(ch)) == 2)
+    peers = addresses_sent(ch)[1]["peers"]
+    assert [p["fp"] for p in peers] == [node.identity.fp, phone]    # never a browser, nor one not asked about
+    assert peers[1] == {"fp": phone, "a": ["192.168.8.11", "100.64.9.9"], "p": 1740}
+    assert stranger not in json.dumps(ch.json())
+
+
+def test_someone_elses_iphone_hears_only_the_computers_own_addresses(iphone, tmp_path):
+    a, node, fp, ch, send, written = iphone(features=["addresses"], addresses=("192.168.8.2",))
+    phone = paired_peer(tmp_path, node, "pixel", lan=["192.168.8.11"])
+    node.trust.set_perms(fp, relation="other")
+    send({"t": "addresses", "ask": [phone]})
+    assert wait_for(lambda: len(addresses_sent(ch)) == 2)
+    assert [p["fp"] for p in addresses_sent(ch)[1]["peers"]] == [node.identity.fp]
+    # and nothing at all while it's paused
+    node.trust.set_perms(fp, relation="own", paused=True)
+    assert node.webrtc.addresses_for(next(iter(node.webrtc.conns)), [phone]) == []
 
 
 # --- the QR code ---------------------------------------------------------------------------

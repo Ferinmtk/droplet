@@ -1,6 +1,7 @@
 // droplet for iPhone: the screens, and keeping a connection to each paired computer
 // while the app is open (it's foreground-only: iOS suspends a web app in the background).
 
+import { merge } from "./addresses.js";
 import { identity, parsePairing } from "./crypto.js";
 import { Session, checkName, webUrl } from "./proto.js";
 import { scan } from "./scan.js";
@@ -18,6 +19,7 @@ let myName = "iPhone";
 const sessions = new Map();     // fp → Session (open, authenticated)
 const status = new Map();       // fp → "connecting" | "connected" | "offline" | error text
 const retry = new Map();        // fp → timer
+const ASK_EVERY = 20000;        // ask a connected device where the others are at most this often
 let current = null;             // the peer being shown
 let scanning = null;
 const currentPeers = new Map(); // fp → the stored peer record, as last rendered
@@ -124,6 +126,11 @@ async function connectPeer(peer) {
   if (document.hidden || sessions.has(peer.fp) || status.get(peer.fp) === "connecting") return;
   clearTimeout(retry.get(peer.fp));
   setStatus(peer.fp, "connecting");
+  // the stored record may know newer addresses (another device told this iPhone)
+  const fresh = await db.peers.get(peer.fp);
+  if (!fresh) { status.delete(peer.fp); return; }
+  Object.assign(peer, fresh);
+  if (!peer.ports) delete peer.ports;
   const s = new Session(peer, me, myName);
   try {
     await s.open();
@@ -133,9 +140,38 @@ async function connectPeer(peer) {
     if (e.unpaired) { setStatus(peer.fp, "That device doesn't know this iPhone any more: pair again."); return; }
     setStatus(peer.fp, "offline");
     scheduleRetry(peer);
+    askAround();
     return;
   }
   attach(peer, s);
+}
+
+// --- addresses (docs/iphone.md §3.6) ---
+// Safari can't look devices up on the LAN: a device this iPhone is connected to says where its
+// other paired devices are now (a phone's Wi-Fi address changes, say).
+async function askAddresses(s, force = false) {
+  if (!force && Date.now() - (s.askedAt || 0) < ASK_EVERY) return;
+  const fps = (await db.peers.all()).map((p) => p.fp).filter((fp) => fp !== s.peer.fp);
+  if (s.askAddresses(fps)) s.askedAt = Date.now();
+}
+
+// a device can't be reached: ask the ones that can where it is
+function askAround() {
+  for (const s of sessions.values()) askAddresses(s);
+}
+
+async function gotAddresses(from, entries) {
+  for (const e of entries) {
+    const rec = await db.peers.get(e.fp);
+    if (!rec) continue;               // only devices this iPhone is paired with
+    if (!merge(rec, e, e.fp === from)) continue;
+    await db.peers.put(rec);
+    // the record a connection holds, so a later save there doesn't undo this
+    const s = sessions.get(e.fp);
+    if (s) for (const k of ["addresses", "port", "ports"]) { if (k in rec) s.peer[k] = rec[k]; else delete s.peer[k]; }
+    // not reachable at the old address: try the new one now
+    if (!sessions.has(e.fp) && (status.get(e.fp) || "offline") === "offline") scheduleRetry(rec, 200);
+  }
 }
 
 function scheduleRetry(peer, ms = 5000) {
@@ -160,6 +196,8 @@ function attach(peer, s) {
     peer.addresses = [s.address, ...peer.addresses.filter((a) => a !== s.address)];
     db.peers.put(peer);
   }
+  s.addEventListener("addresses", (e) => { gotAddresses(peer.fp, e.detail); });
+  askAddresses(s, true);
   s.addEventListener("close", () => {
     if (sessions.get(peer.fp) === s) sessions.delete(peer.fp);
     setStatus(peer.fp, "offline");
