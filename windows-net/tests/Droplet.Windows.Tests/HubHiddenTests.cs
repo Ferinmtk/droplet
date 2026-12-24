@@ -256,6 +256,19 @@ internal static class HubHiddenScreens
         Assert.DoesNotContain("Open droplet", shown);
         Assert.DoesNotContain(shown, SaysHub);
         made.Add(shoot(devices, "9-devices-fresh-install-pairing", null));
+
+        // Pair an iPhone: the QR code the web app scans (docs/iphone.md §2)
+        var iphone = LooseXaml.Load("DevicesWindow.xaml");
+        ((Border)iphone.FindName("PairCard")).Visibility = Visibility.Visible;
+        ((Border)iphone.FindName("IphoneCard")).Visibility = Visibility.Visible;
+        var link = Droplet.Core.Iphone.IphoneProtocol.Link(Droplet.Core.Iphone.IphoneProtocol.AppUrl, Droplet.Core.Iphone.IphoneProtocol.Payload("t15", "0123456789abcdef",
+            new string('a', 64), ["192.168.1.20", "100.101.102.103"], 1739, "AAAAAAAAAAAAAAAAAAAAAA"));
+        ((System.Windows.Controls.Image)iphone.FindName("IphoneQr")).Source = Droplet.Windows.Views.IphoneQrCode.Image(link);
+        LooseXaml.ShowOffScreen(iphone);
+        var withQr = LooseXaml.Shown(iphone);
+        Assert.Contains("Pair an iPhone", withQr);
+        Assert.Contains("four-digit code", withQr);
+        made.Add(shoot(iphone, "10-pair-an-iphone", null));
         return made;
     }
 }

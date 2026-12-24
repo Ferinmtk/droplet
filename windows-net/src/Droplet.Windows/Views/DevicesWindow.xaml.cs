@@ -83,7 +83,7 @@ public partial class DevicesWindow : Window
 
         var mesh = Host.Engine?.Mesh;
         var requests = mesh?.Incoming.Waiting()
-            .Select(r => new RequestRow($"{r.Name} wants to pair{(r.Os.Length > 0 ? $" ({r.Os})" : "")}", r.Code, r.Request, r.Name)).ToList() ?? [];
+            .Select(r => new RequestRow($"{r.Name} wants to pair{(r.Browser ? " (iPhone)" : r.Os.Length > 0 ? $" ({r.Os})" : "")}", r.Code, r.Request, r.Name)).ToList() ?? [];
         if (Changed(ref requestKey, requests.Select(r => r.Request + r.Code)))
         {
             Requests.ItemsSource = requests;
@@ -595,6 +595,56 @@ public partial class DevicesWindow : Window
             _ => $"{pairPeer} didn't answer in time. Try again.",
         };
         Host.Refresh();
+    }
+
+    string? iphoneLink;
+
+    void PairIphone_Click(object sender, RoutedEventArgs e) => ShowIphoneCode();
+
+    /// <summary>Shows a QR code for the iPhone web app (docs/iphone.md §2), with a new one-time token.</summary>
+    internal void ShowIphoneCode()
+    {
+        PairError.Visibility = Visibility.Collapsed;
+        IphoneCard.Visibility = Visibility.Collapsed;
+        if (Host.Engine?.Mesh is not { } m)
+        {
+            PairFailed("Direct connections are switched off in Settings (Mesh).");
+            return;
+        }
+        if (m.Iphone is not { } iphone)
+        {
+            PairFailed(m.IphoneOff is { } why ? $"iPhones can't connect: {why}." : "The iPhone link is switched off.");
+            return;
+        }
+        if (iphone.QrLink() is not { } link)
+        {
+            PairFailed("This PC has no network address an iPhone could reach. Connect it to Wi-Fi or a network cable first.");
+            return;
+        }
+        iphoneLink = link;
+        IphoneQr.Source = IphoneQrCode.Image(link);
+        IphoneCard.Visibility = Visibility.Visible;
+    }
+
+    void IphoneCopy_Click(object sender, RoutedEventArgs e)
+    {
+        if (iphoneLink is { } link)
+        {
+            try
+            {
+                Clipboard.SetText(link);
+            }
+            catch (System.Runtime.InteropServices.COMException)
+            {
+                // the clipboard is busy: try again
+            }
+        }
+    }
+
+    void IphoneHide_Click(object sender, RoutedEventArgs e)
+    {
+        IphoneCard.Visibility = Visibility.Collapsed;
+        iphoneLink = null;
     }
 
     void PairFailed(string message)
