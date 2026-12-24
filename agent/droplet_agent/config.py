@@ -58,6 +58,8 @@ DEFAULTS: dict = {
         # where files sent directly land. null: ~/Downloads/droplet (your
         # desktop's download folder, from user-dirs.dirs)
         "downloads": None,
+        # true: each device's files go in a folder of its own inside it (droplet/iPhone, ...)
+        "folder_per_device": False,
         # bytes a second when sending files directly; 0 for no limit
         "max_rate": 0,
         # announce this computer over mDNS, so peers on the LAN find it
