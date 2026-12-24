@@ -90,6 +90,8 @@ struct SharedJob: Codable, Identifiable, Equatable {
     var created: Double
     var targets: [String]
     var items: [SharedItem]
+    /// how many of `items` each device has had (set by the app as it sends)
+    var sent: [String: Int]? = nil
 }
 
 extension SharedBox {
