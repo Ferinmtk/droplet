@@ -6,6 +6,7 @@ name: iOS
 
 on:
   push:
+    branches: [main, develop]
     paths:
       - "ios/**"
       - ".github/workflows/ios.yml"
@@ -33,6 +34,7 @@ jobs:
           xcodegen --version
 
       - name: Generate the Xcode project
+        id: gen
         working-directory: ios
         run: xcodegen generate
 
@@ -56,6 +58,7 @@ jobs:
           exit $status
 
       - name: Build the app (device, unsigned)
+        if: ${{ !cancelled() && steps.gen.outcome == 'success' }}
         working-directory: ios
         run: |
           status=0
