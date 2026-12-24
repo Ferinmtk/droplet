@@ -11,7 +11,12 @@ struct DropletApp: App {
             RootView()
                 .environmentObject(model)
                 .onAppear { model.setActive(true) }
-                .onChange(of: phase) { p in model.setActive(p == .active) }
+                // not on .inactive (Control Centre, a call banner): only when it really leaves
+                .onChange(of: phase) { p in
+                    if p == .active { model.setActive(true) } else if p == .background { model.setActive(false) }
+                }
+                // the Share extension opens droplet://send once it has left a job
+                .onOpenURL { url in if url.scheme == "droplet" { model.sendShared() } }
         }
     }
 }
@@ -71,14 +76,15 @@ struct ToastView: View {
 struct Brand: View {
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "drop.fill")
-                .font(.system(size: 22, weight: .bold))
-                .foregroundStyle(Palette.primary)
-                .rotationEffect(.degrees(18))
+            // branding/droplet.svg, drawn at 32 points
+            Image(decorative: "Logo")
+                .resizable()
+                .frame(width: 32, height: 32)
             Text("droplet").font(Typeface.heading(24)).foregroundStyle(Palette.text)
             Spacer()
         }
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("brand")
     }
 }
 

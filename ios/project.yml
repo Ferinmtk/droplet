@@ -23,12 +23,19 @@ targets:
     platform: iOS
     sources:
       - path: Droplet/Sources
+      - path: Shared
       - path: Droplet/Assets.xcassets
       - path: Droplet/Fonts
         buildPhase: resources
     dependencies:
       - package: DropletKit
       - package: WebRTC
+      - target: DropletShare
+    entitlements:
+      path: Droplet/Droplet.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.dev.droplet.app
     info:
       path: Droplet/Info.plist
       properties:
@@ -38,6 +45,7 @@ targets:
         LSRequiresIPhoneOS: true
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: droplet uses the camera to scan the QR code on the device you pair with.
+        NSPhotoLibraryAddUsageDescription: droplet adds the photos and videos your devices send to your photo library when you ask it to.
         NSLocalNetworkUsageDescription: droplet talks to your own devices on this Wi-Fi to send them files, links and text.
         NSBonjourServices:
           - _droplet-peer._tcp
@@ -48,6 +56,10 @@ targets:
           - PlusJakartaSans-SemiBold.ttf
           - PlusJakartaSans-Bold.ttf
           - PlusJakartaSans-ExtraBold.ttf
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.droplet.app
+            CFBundleURLSchemes:
+              - droplet
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         UILaunchScreen:
@@ -65,8 +77,70 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_USER_SCRIPT_SANDBOXING: false
         GENERATE_INFOPLIST_FILE: false
+  # "droplet" in the Share sheet: copies what's shared into the App Group for the app to send
+  DropletShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: DropletShare
+      - path: Shared
+      - path: Droplet/Sources/Theme.swift
+      - path: Droplet/Fonts
+        buildPhase: resources
+    info:
+      path: DropletShare/Info.plist
+      properties:
+        CFBundleDisplayName: droplet
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts:
+          - BricolageGrotesque-ExtraBold.ttf
+          - PlusJakartaSans-Regular.ttf
+          - PlusJakartaSans-SemiBold.ttf
+          - PlusJakartaSans-Bold.ttf
+          - PlusJakartaSans-ExtraBold.ttf
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsAttachmentsWithMaxCount: 50
+              NSExtensionActivationSupportsFileWithMaxCount: 50
+              NSExtensionActivationSupportsImageWithMaxCount: 50
+              NSExtensionActivationSupportsMovieWithMaxCount: 50
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
+    entitlements:
+      path: DropletShare/DropletShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.dev.droplet.app
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.droplet.app.share
+        PRODUCT_NAME: DropletShare
+        TARGETED_DEVICE_FAMILY: "1"
+        ENABLE_USER_SCRIPT_SANDBOXING: false
+        GENERATE_INFOPLIST_FILE: false
+  # launches the app on a simulator and checks the first-run screen
+  DropletUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: DropletUITests
+    dependencies:
+      - target: droplet
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.droplet.app.uitests
+        TEST_TARGET_NAME: droplet
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: true
 schemes:
   droplet:
     build:
       targets:
         droplet: all
+    test:
+      targets:
+        - DropletUITests

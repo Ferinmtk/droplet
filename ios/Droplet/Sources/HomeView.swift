@@ -32,6 +32,13 @@ struct HomeView: View {
                         Spacer()
                         Button("Rename") { renaming = true }.buttonStyle(ChipButtonStyle(height: 38))
                     }
+                    Toggle(isOn: Binding(get: { model.autoSave }, set: { on in Task { await model.setAutoSave(on) } })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Save photos and videos to Photos").font(Typeface.body(14, .semibold)).foregroundStyle(Palette.text)
+                            Text("As they arrive. They stay in Files too.").font(Typeface.body(12)).foregroundStyle(Palette.text2)
+                        }
+                    }
+                    .tint(Palette.primary)
                     Button {
                         model.path.append(.pair(nil))
                     } label: {
@@ -77,6 +84,8 @@ struct DeviceCard: View {
                         Badge(text: "Paused", warn: true)
                     } else if fresh > 0 {
                         Badge(text: "New clipboard")
+                    } else if let n = model.waiting[peer.fp], n > 0 {
+                        Badge(text: "\(n) to send")
                     }
                 }
                 .contentShape(Rectangle())

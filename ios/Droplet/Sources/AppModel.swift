@@ -52,6 +52,10 @@ final class AppModel: ObservableObject {
     @Published var myName: String
     @Published var toast: String?
     @Published var path: [Route] = []
+    /// things shared from other apps (the Share sheet) still to send, by device
+    @Published private(set) var waiting: [String: Int] = [:]
+    /// save received photos and videos to Photos as they arrive (off unless turned on)
+    @Published private(set) var autoSave = false
 
     enum Route: Hashable {
         case pair(String?)
@@ -63,6 +67,12 @@ final class AppModel: ObservableObject {
     private var active = false
     private var toastTask: Task<Void, Never>?
     private var lastProgress: [String: (Date, Int64)] = [:]
+    private var draining: Set<String> = []
+    /// the time iOS gives to finish after droplet leaves the screen
+    private var background: UIBackgroundTaskIdentifier = .invalid
+    private var backgroundWatch: Task<Void, Never>?
+    /// files from this iPhone that stopped when droplet left the screen: sent again on return
+    private var held: [String: [(key: String, url: URL, name: String, mime: String, cleanup: () -> Void)]] = [:]
     private let finder = PeerFinder()
     static let clipsPerPeer = 5
 
@@ -76,7 +86,9 @@ final class AppModel: ObservableObject {
             startError = "droplet couldn't make its key: \(error.localizedDescription)"
         }
         myName = store.setting("name") ?? UIDevice.current.model
+        autoSave = store.setting("autoSavePhotos") == "1"
         peers = store.peers
+        sharePeers()
         finder.onFound = { [weak self] fp, address in
             Task { @MainActor in self?.found(fp, at: address) }
         }
@@ -85,14 +97,57 @@ final class AppModel: ObservableObject {
     // MARK: lifecycle
 
     func setActive(_ on: Bool) {
+        guard on != active else { return }
         active = on
         if on {
+            endBackground()
             finder.start()
             finder.refresh()
             connectAll()
+            sendShared()
+            for fp in held.keys where state(fp) == .connected { resendHeld(fp) }
         } else {
             finder.stop()
-            disconnectAll()
+            if busy { keepGoingInBackground() } else { disconnectAll() }
+        }
+    }
+
+    /// A file on its way in or out. Or shared things still being sent.
+    private var busy: Bool {
+        !draining.isEmpty || transfers.values.contains { $0.contains { $0.ended == nil } }
+    }
+
+    /// droplet has left the screen in the middle of a transfer: iOS gives it about 30 seconds
+    /// more. It finishes in that time if it can; else it stops cleanly and starts the file
+    /// again when droplet is back (the protocol has no resume within a file).
+    private func keepGoingInBackground() {
+        guard background == .invalid else { return }
+        background = UIApplication.shared.beginBackgroundTask(withName: "droplet transfer") { [weak self] in
+            // iOS calls this on the main thread and wants the task ended before it returns
+            MainActor.assumeIsolated { self?.stopInBackground() }
+        }
+        backgroundWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard let self, !Task.isCancelled else { return }
+                if !self.busy { self.stopInBackground(); return }
+            }
+        }
+    }
+
+    /// Time's up or everything finished: close the connections while droplet is away.
+    private func stopInBackground() {
+        guard !active else { return }
+        disconnectAll()
+        endBackground()
+    }
+
+    private func endBackground() {
+        backgroundWatch?.cancel()
+        backgroundWatch = nil
+        if background != .invalid {
+            UIApplication.shared.endBackgroundTask(background)
+            background = .invalid
         }
     }
 
@@ -111,7 +166,15 @@ final class AppModel: ObservableObject {
     func state(_ fp: String) -> LinkState { states[fp] ?? .offline }
     func session(_ fp: String) -> Session? { sessions[fp] }
 
-    private func reloadPeers() { peers = store.peers }
+    private func reloadPeers() {
+        peers = store.peers
+        sharePeers()
+    }
+
+    /// The Share extension's list of devices (in the App Group: fingerprint, name and Pause only).
+    private func sharePeers() {
+        SharedBox.writePeers(peers.map { SharedPeer(fp: $0.fp, name: $0.shown, paused: $0.paused) })
+    }
 
     func save(_ p: Peer) {
         store.put(p)
@@ -147,6 +210,7 @@ final class AppModel: ObservableObject {
         p.paused = on
         save(p)
         if let s = sessions[p.fp] { Task { await s.setPaused(on) } }
+        if !on { sendShared(p.fp) }
         showToast(on ? "Paused \(p.shown): nothing goes to it or comes from it until you resume." : "Resumed \(p.shown).")
     }
 
@@ -179,6 +243,7 @@ final class AppModel: ObservableObject {
         remotes[p.fp] = nil
         clips.removeAll { $0.fp == p.fp }
         transfers[p.fp] = nil
+        for h in held.removeValue(forKey: p.fp) ?? [] { h.cleanup() }
         store.remove(peer: p.fp)
         reloadPeers()
         path.removeAll { $0 == .device(p.fp) }
@@ -245,8 +310,9 @@ final class AppModel: ObservableObject {
         guard var p = store.peer(fp) else { await s.close(); return }
         sessions[fp] = s
         let store = self.store
-        await s.setKeepFile { f in
-            _ = try store.keep(f.url, id: f.id, fp: fp, name: f.name, size: f.size, mime: f.mime)
+        await s.setKeepFile { [weak self] f in
+            let kept = try store.keep(f.url, id: f.id, fp: fp, name: f.name, size: f.size, mime: f.mime)
+            Task { @MainActor in self?.autoSaved(kept) }
         }
         await s.setFreeSpace {
             let v = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
@@ -259,6 +325,8 @@ final class AppModel: ObservableObject {
         save(p)
         remotes[fp] = await s.remote
         states[fp] = .connected
+        resendHeld(fp)
+        sendShared(fp)
         Task { [weak self] in
             for await e in s.events {
                 guard let self else { return }
@@ -373,9 +441,10 @@ final class AppModel: ObservableObject {
     func messages(_ fp: String) -> [ChatMessage] { store.messages(for: fp) }
     func received(_ fp: String) -> [ReceivedFile] { store.files(for: fp) }
 
-    func sendText(_ p: Peer, _ body: String) async {
+    @discardableResult
+    func sendText(_ p: Peer, _ body: String) async -> Bool {
         let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty else { return true }
         var m = ChatMessage(id: "\(p.fp):out:\(UUID().uuidString)", fp: p.fp, dir: "out", body: text)
         do {
             guard let s = sessions[p.fp] else { throw SessionError("not connected") }
@@ -386,11 +455,18 @@ final class AppModel: ObservableObject {
         }
         store.put(m)
         revision += 1
+        return m.state == nil
     }
 
     /// Returns nil when sent, else why it couldn't be.
     func sendLink(_ p: Peer, _ raw: String) async -> String? {
         guard let url = Check.webUrl(raw) else { return "Only web links (http:// or https://) can be sent." }
+        await deliverLink(p, url)
+        return nil
+    }
+
+    @discardableResult
+    private func deliverLink(_ p: Peer, _ url: String) async -> Bool {
         var m = ChatMessage(id: "\(p.fp):out:\(UUID().uuidString)", fp: p.fp, dir: "out", kind: "link", body: url)
         do {
             guard let s = sessions[p.fp] else { throw SessionError("not connected") }
@@ -402,41 +478,129 @@ final class AppModel: ObservableObject {
         }
         store.put(m)
         revision += 1
-        return nil
+        return m.state == nil
     }
 
     /// Sends files, one after another, streamed from where they are. `cleanup` runs after each
     /// (to stop security-scoped access or delete a temporary copy).
     func sendFiles(_ p: Peer, _ files: [(url: URL, name: String, mime: String, cleanup: () -> Void)]) {
-        for f in files {
-            let key = "out-\(UUID().uuidString)"
-            let size = (try? f.url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map { Int64($0) } ?? 0
-            upsert(p.fp, Transfer(id: key, incoming: false, name: f.name, done: 0, total: size))
-            guard let s = sessions[p.fp] else {
-                update(p.fp, key) { $0.ended = "Not sent: not connected" }
-                f.cleanup()
-                continue
+        for f in files { send(p.fp, f) }
+    }
+
+    private func send(_ fp: String, _ f: (url: URL, name: String, mime: String, cleanup: () -> Void)) {
+        let key = "out-\(UUID().uuidString)"
+        Task {
+            let ok = await sendFile(fp, url: f.url, name: f.name, mime: f.mime, key: key)
+            if !ok, !active, store.peer(fp) != nil, transfers[fp]?.first(where: { $0.id == key })?.ended?.hasPrefix("Not sent") == true {
+                // stopped because droplet left the screen: keep it for when it's back
+                update(fp, key) { $0.ended = "Paused while droplet is away. It starts again when you're back." }
+                held[fp, default: []].append((key, f.url, f.name, f.mime, f.cleanup))
+                return
             }
-            let fp = p.fp
-            Task {
-                defer { f.cleanup() }
-                do {
-                    _ = try await s.sendFile(url: f.url, name: f.name, mime: f.mime, onStart: { id in
-                        Task { @MainActor in self.update(fp, key) { $0.fileId = id } }
-                    }, progress: { n in
-                        Task { @MainActor in self.progress(fp, key, n, size) }
-                    })
-                    update(fp, key) {
-                        $0.done = size
-                        $0.succeeded = true
-                        $0.ended = "Dropped in ✓ · \(Format.size(size))"
+            f.cleanup()
+        }
+    }
+
+    private func resendHeld(_ fp: String) {
+        guard active, let list = held.removeValue(forKey: fp) else { return }
+        for h in list {
+            transfers[fp]?.removeAll { $0.id == h.key }
+            send(fp, (h.url, h.name, h.mime, h.cleanup))
+        }
+    }
+
+    /// One file, with its row in the transfers list. True once the device has it.
+    @discardableResult
+    private func sendFile(_ fp: String, url: URL, name: String, mime: String, key: String = "out-\(UUID().uuidString)") async -> Bool {
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map { Int64($0) } ?? 0
+        upsert(fp, Transfer(id: key, incoming: false, name: name, done: 0, total: size))
+        guard let s = sessions[fp] else {
+            update(fp, key) { $0.ended = "Not sent: not connected" }
+            return false
+        }
+        do {
+            _ = try await s.sendFile(url: url, name: name, mime: mime, onStart: { id in
+                Task { @MainActor in self.update(fp, key) { $0.fileId = id } }
+            }, progress: { n in
+                Task { @MainActor in self.progress(fp, key, n, size) }
+            })
+            update(fp, key) {
+                $0.done = size
+                $0.succeeded = true
+                $0.ended = "Dropped in ✓ · \(Format.size(size))"
+            }
+            Haptics.success()
+            return true
+        } catch {
+            let e = error as? SessionError
+            update(fp, key) { $0.ended = e?.cancelled == true ? error.localizedDescription : "Not sent: \(error.localizedDescription)" }
+            return false
+        }
+    }
+
+    // MARK: things shared from other apps
+
+    /// Counts what the Share sheet left for each device.
+    func refreshWaiting() {
+        var w: [String: Int] = [:]
+        for (job, _) in SharedBox.jobs() {
+            for fp in job.targets {
+                w[fp, default: 0] += job.items.count - (job.sent?[fp] ?? 0)
+            }
+        }
+        waiting = w
+    }
+
+    /// Sends what was shared to every connected device (after the Share sheet opened the app).
+    func sendShared() {
+        refreshWaiting()
+        for p in peers where state(p.fp) == .connected { sendShared(p.fp) }
+    }
+
+    /// Sends a device what the Share sheet left for it, oldest first. Each item sent is noted in
+    /// the job, so a broken connection carries on from the next one when it's back.
+    private func sendShared(_ fp: String) {
+        guard !draining.contains(fp), let s = sessions[fp], let p = store.peer(fp), !p.paused,
+              SharedBox.jobs().contains(where: { $0.job.targets.contains(fp) }) else { return }
+        draining.insert(fp)
+        Task {
+            defer {
+                draining.remove(fp)
+                refreshWaiting()
+            }
+            var sentAny = false
+            jobs: for (first, dir) in SharedBox.jobs() where first.targets.contains(fp) {
+                // read it afresh: sending to another device may have changed it meanwhile
+                guard var job = SharedBox.jobs().first(where: { $0.job.id == first.id })?.job else { continue }
+                while (job.sent?[fp] ?? 0) < job.items.count {
+                    guard sessions[fp] === s, store.peer(fp)?.paused == false else { break jobs }
+                    let item = job.items[job.sent?[fp] ?? 0]
+                    let ok: Bool
+                    switch item.kind {
+                    case .file:
+                        let name = item.name ?? "file"
+                        ok = await sendFile(fp, url: dir.appendingPathComponent(name), name: name, mime: item.mime ?? "application/octet-stream")
+                    case .link:
+                        ok = await deliverLink(p, item.body ?? "")
+                    case .text:
+                        ok = await sendText(p, item.body ?? "")
                     }
-                    Haptics.success()
-                } catch {
-                    let e = error as? SessionError
-                    update(fp, key) { $0.ended = e?.cancelled == true ? error.localizedDescription : "Not sent: \(error.localizedDescription)" }
+                    guard ok else { break jobs }
+                    sentAny = true
+                    guard let now = SharedBox.jobs().first(where: { $0.job.id == job.id })?.job else { break jobs }
+                    job = now
+                    var sent = job.sent ?? [:]
+                    sent[fp] = (sent[fp] ?? 0) + 1
+                    job.sent = sent
+                    SharedBox.save(job, in: dir)
+                    refreshWaiting()
                 }
+                // everything has gone to this device
+                job.targets.removeAll { $0 == fp }
+                job.sent?[fp] = nil
+                if job.targets.isEmpty { SharedBox.remove(dir) } else { SharedBox.save(job, in: dir) }
             }
+            if sentAny && path.last != .device(fp) { showToast("Sent what you shared to \(p.shown).") }
         }
     }
 
@@ -446,6 +610,33 @@ final class AppModel: ObservableObject {
     }
 
     func clearEnded(_ fp: String) { transfers[fp]?.removeAll { $0.ended != nil } }
+
+    // MARK: Photos
+
+    func setAutoSave(_ on: Bool) async {
+        if on, !(await PhotoSaver.allowed()) {
+            autoSave = false
+            showToast(PhotoSaver.Refused().errorDescription ?? "", seconds: 6)
+            return
+        }
+        autoSave = on
+        store.set("autoSavePhotos", on ? "1" : nil)
+    }
+
+    func saveToPhotos(_ f: ReceivedFile, quiet: Bool = false) async {
+        guard let kind = PhotoSaver.kind(name: f.name, mime: f.mime) else { return }
+        do {
+            try await PhotoSaver.save(store.url(of: f), name: f.name, kind: kind)
+            if !quiet { showToast("Saved to Photos.") }
+        } catch {
+            showToast("Not saved to Photos: \(error.localizedDescription)", seconds: 6)
+        }
+    }
+
+    private func autoSaved(_ f: ReceivedFile) {
+        guard autoSave, PhotoSaver.kind(name: f.name, mime: f.mime) != nil else { return }
+        Task { await saveToPhotos(f, quiet: true) }
+    }
 
     func deleteReceived(_ f: ReceivedFile) {
         store.delete(file: f.id)

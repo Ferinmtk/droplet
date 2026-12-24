@@ -329,7 +329,7 @@ struct UnevenRounded: Shape {
     }
 }
 
-/// A received file: Save (to Files) or Share.
+/// A received file: Save (to Photos for a photo or video; else to Files) or Share.
 struct ReceivedRow: View {
     @EnvironmentObject var model: AppModel
     let file: ReceivedFile
@@ -344,7 +344,22 @@ struct ReceivedRow: View {
                 Text("\(Format.size(file.size)) · \(Format.time(file.ts))").font(Typeface.body(13)).foregroundStyle(Palette.text2)
             }
             Spacer(minLength: 4)
-            Button("Save") { exporting = true }.buttonStyle(ChipButtonStyle(height: 36))
+            if PhotoSaver.kind(name: file.name, mime: file.mime) != nil {
+                Menu {
+                    Button { Task { await model.saveToPhotos(file) } } label: { Label("Save to Photos", systemImage: "photo.on.rectangle") }
+                    Button { exporting = true } label: { Label("Save to Files", systemImage: "folder") }
+                } label: {
+                    Text("Save")
+                        .font(Typeface.body(13, .bold))
+                        .foregroundStyle(Palette.chipText)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 36)
+                        .background(Capsule().fill(Palette.card))
+                        .overlay(Capsule().strokeBorder(Palette.border, lineWidth: 1))
+                }
+            } else {
+                Button("Save") { exporting = true }.buttonStyle(ChipButtonStyle(height: 36))
+            }
             ShareLink(item: url) {
                 Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.icon)
                     .frame(width: 36, height: 36)

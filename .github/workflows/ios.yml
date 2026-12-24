@@ -1,8 +1,9 @@
 name: iOS
 
 # Builds the native iPhone app on a macOS runner (there's no Mac anywhere else):
-# generates the Xcode project with XcodeGen, runs DropletKit's tests on a simulator
-# and makes an unsigned .ipa for SideStore, AltStore or Sideloadly to sign. See ios/README.md.
+# generates the Xcode project with XcodeGen, runs DropletKit's tests and a UI test on a simulator
+# and makes an unsigned .ipa (ad-hoc signed only to carry its entitlements) for SideStore,
+# AltStore or Sideloadly to sign. See ios/README.md.
 
 on:
   push:
@@ -57,6 +58,18 @@ jobs:
           grep -E "Test Case .*(passed|failed)|error:|Executed|\*\* TEST" ../../dropletkit-test.log || tail -80 ../../dropletkit-test.log
           exit $status
 
+      - name: UI test (simulator)
+        if: ${{ !cancelled() && steps.gen.outcome == 'success' }}
+        working-directory: ios
+        run: |
+          # signed to run locally: without a signature the simulator's Keychain refuses the app
+          status=0
+          xcodebuild test -project Droplet.xcodeproj -scheme droplet -destination "id=${{ steps.sim.outputs.id }}" \
+            -derivedDataPath build-sim CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
+            > ../ui-test.log 2>&1 || status=$?
+          grep -E "Test Case .*(passed|failed)|error:|Executed|\*\* TEST|^ *(Application|Window|Other|StaticText|Button|NavigationBar)," ../ui-test.log || tail -80 ../ui-test.log
+          exit $status
+
       - name: Build the app (device, unsigned)
         if: ${{ !cancelled() && steps.gen.outcome == 'success' }}
         working-directory: ios
@@ -74,7 +87,16 @@ jobs:
         run: |
           APP=build/Build/Products/Release-iphoneos/droplet.app
           test -d "$APP/Frameworks/WebRTC.framework" || { echo "WebRTC.framework isn't embedded"; ls -R "$APP" | head -50; exit 1; }
+          test -d "$APP/PlugIns/DropletShare.appex" || { echo "the Share extension isn't embedded"; ls -R "$APP" | head -50; exit 1; }
           plutil -p "$APP/Info.plist" | grep -E "CFBundleIdentifier|CFBundleDisplayName|MinimumOSVersion"
+          plutil -p "$APP/PlugIns/DropletShare.appex/Info.plist" | grep -E "CFBundleIdentifier|NSExtensionPointIdentifier"
+          # Ad-hoc signed, inside out, only to carry the entitlements (the App Group): SideStore,
+          # AltStore and Sideloadly read them from the binary when they sign it for real.
+          for fw in "$APP"/Frameworks/*.framework; do codesign --force --sign - "$fw"; done
+          codesign --force --sign - --entitlements DropletShare/DropletShare.entitlements "$APP/PlugIns/DropletShare.appex"
+          codesign --force --sign - --entitlements Droplet/Droplet.entitlements "$APP"
+          codesign -d --entitlements - "$APP/PlugIns/DropletShare.appex" 2>&1 | grep -q "group.dev.droplet.app" || { echo "the extension has no App Group entitlement"; exit 1; }
+          codesign -d --entitlements - "$APP" 2>&1 | grep -q "group.dev.droplet.app" || { echo "the app has no App Group entitlement"; exit 1; }
           mkdir -p ipa/Payload && cp -R "$APP" ipa/Payload/
           (cd ipa && zip -qry ../droplet-ios-unsigned.ipa Payload)
           ls -lh droplet-ios-unsigned.ipa
