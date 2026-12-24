@@ -77,6 +77,7 @@ final class AppModel: ObservableObject {
         }
         myName = store.setting("name") ?? UIDevice.current.model
         peers = store.peers
+        sharePeers()
         finder.onFound = { [weak self] fp, address in
             Task { @MainActor in self?.found(fp, at: address) }
         }
@@ -111,7 +112,15 @@ final class AppModel: ObservableObject {
     func state(_ fp: String) -> LinkState { states[fp] ?? .offline }
     func session(_ fp: String) -> Session? { sessions[fp] }
 
-    private func reloadPeers() { peers = store.peers }
+    private func reloadPeers() {
+        peers = store.peers
+        sharePeers()
+    }
+
+    /// The Share extension's list of devices (in the App Group: fingerprint, name and Pause only).
+    private func sharePeers() {
+        SharedBox.writePeers(peers.map { SharedPeer(fp: $0.fp, name: $0.shown, paused: $0.paused) })
+    }
 
     func save(_ p: Peer) {
         store.put(p)

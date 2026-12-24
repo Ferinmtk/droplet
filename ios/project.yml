@@ -23,12 +23,19 @@ targets:
     platform: iOS
     sources:
       - path: Droplet/Sources
+      - path: Shared
       - path: Droplet/Assets.xcassets
       - path: Droplet/Fonts
         buildPhase: resources
     dependencies:
       - package: DropletKit
       - package: WebRTC
+      - target: DropletShare
+    entitlements:
+      path: Droplet/Droplet.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.dev.droplet.app
     info:
       path: Droplet/Info.plist
       properties:
@@ -48,6 +55,10 @@ targets:
           - PlusJakartaSans-SemiBold.ttf
           - PlusJakartaSans-Bold.ttf
           - PlusJakartaSans-ExtraBold.ttf
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.droplet.app
+            CFBundleURLSchemes:
+              - droplet
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         UILaunchScreen:
@@ -63,6 +74,51 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_USER_SCRIPT_SANDBOXING: false
+        GENERATE_INFOPLIST_FILE: false
+  # "droplet" in the Share sheet: copies what's shared into the App Group for the app to send
+  DropletShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: DropletShare
+      - path: Shared
+      - path: Droplet/Sources/Theme.swift
+      - path: Droplet/Fonts
+        buildPhase: resources
+    info:
+      path: DropletShare/Info.plist
+      properties:
+        CFBundleDisplayName: droplet
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts:
+          - BricolageGrotesque-ExtraBold.ttf
+          - PlusJakartaSans-Regular.ttf
+          - PlusJakartaSans-SemiBold.ttf
+          - PlusJakartaSans-Bold.ttf
+          - PlusJakartaSans-ExtraBold.ttf
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsAttachmentsWithMaxCount: 50
+              NSExtensionActivationSupportsFileWithMaxCount: 50
+              NSExtensionActivationSupportsImageWithMaxCount: 50
+              NSExtensionActivationSupportsMovieWithMaxCount: 50
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
+    entitlements:
+      path: DropletShare/DropletShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.dev.droplet.app
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.droplet.app.share
+        PRODUCT_NAME: DropletShare
+        TARGETED_DEVICE_FAMILY: "1"
         ENABLE_USER_SCRIPT_SANDBOXING: false
         GENERATE_INFOPLIST_FILE: false
 schemes:
