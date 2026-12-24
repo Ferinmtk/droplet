@@ -17,8 +17,10 @@ public struct HTTPHead {
 
     /// Parses a head that ends with its blank line (CRLF CRLF). nil if it's malformed.
     public static func parse(_ data: Data) -> HTTPHead? {
-        guard var text = String(data: data, encoding: .isoLatin1) else { return nil }
-        if text.hasSuffix("\r\n\r\n") { text.removeLast(4) }
+        // strip the blank line as bytes: in a Swift String "\r\n" is one Character
+        let end = Data("\r\n\r\n".utf8)
+        let body = data.count >= 4 && data.suffix(4) == end ? data.dropLast(4) : data
+        guard let text = String(data: Data(body), encoding: .isoLatin1) else { return nil }
         let lines = text.components(separatedBy: "\r\n")
         guard let first = lines.first else { return nil }
         let parts = first.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)

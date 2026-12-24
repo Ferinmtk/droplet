@@ -54,15 +54,26 @@ public final class MeshIdentity {
     /// This device's identity, made on first use. `label` names its Keychain items, so tests
     /// (or two nodes in one process) can each have their own.
     public static func loadOrCreate(label: String = "dev.droplet.mesh") throws -> MeshIdentity {
-        if let found = try? load(label: label) { return found }
+        do {
+            return try load(label: label)
+        } catch {
+            lastLoadError = error.localizedDescription
+        }
         delete(label: label)
         return try create(label: label)
     }
 
+    /// Why the last load made a new identity (for tests and logs).
+    public static var lastLoadError = ""
+
     /// Forgets the identity: a new one (a new fingerprint) is made next time. Every peer has to
     /// pair again.
     public static func delete(label: String) {
-        for q in [keyQuery(label), certQuery(label), idQuery(label)] {
+        var queries = [keyQuery(label), metaQuery(label)]
+        if let der = readMeta(label)?.1, let cert = SecCertificateCreateWithData(nil, der as CFData) {
+            queries.append([kSecClass as String: kSecClassCertificate, kSecValueRef as String: cert])
+        }
+        for q in queries {
             var q = q
             #if os(macOS)
             q[kSecMatchLimit as String] = kSecMatchLimitAll
@@ -75,48 +86,58 @@ public final class MeshIdentity {
 
     static func keyQuery(_ label: String) -> [String: Any] {
         [kSecClass as String: kSecClassKey, kSecAttrApplicationTag as String: keyTag(label),
-         kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom]
+         kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeyClass as String: kSecAttrKeyClassPrivate]
     }
 
-    static func certQuery(_ label: String) -> [String: Any] {
-        [kSecClass as String: kSecClassCertificate, kSecAttrLabel as String: "\(label).cert"]
+    /// The local id and the certificate's DER, kept together as one small item.
+    static func metaQuery(_ label: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: label, kSecAttrAccount as String: "identity"]
     }
 
-    static func idQuery(_ label: String) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: label, kSecAttrAccount as String: "id"]
-    }
-
-    static func copyRef(_ query: [String: Any]) -> CFTypeRef? {
-        var q = query
-        q[kSecReturnRef as String] = true
+    static func readMeta(_ label: String) -> (String, Data)? {
+        var q = metaQuery(label)
+        q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: CFTypeRef?
-        return SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess ? out : nil
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data,
+              let j = JSONCoding.decode(d), let id = j["id"] as? String, Patterns.matches(id, "[0-9a-f]{16}"),
+              let b64 = j["cert"] as? String, let der = Data(base64Encoded: b64) else { return nil }
+        return (id, der)
     }
 
     static func load(label: String) throws -> MeshIdentity {
-        guard let keyRef = copyRef(keyQuery(label)), CFGetTypeID(keyRef) == SecKeyGetTypeID(),
-              let certRef = copyRef(certQuery(label)), CFGetTypeID(certRef) == SecCertificateGetTypeID() else {
-            throw Failure(message: "no identity yet")
-        }
-        let key = keyRef as! SecKey
-        let cert = certRef as! SecCertificate
-        var q = idQuery(label)
-        q[kSecReturnData as String] = true
+        guard let meta = readMeta(label) else { throw Failure(message: "no identity yet") }
+        let (localID, der) = meta
+        guard let cert = SecCertificateCreateWithData(nil, der as CFData) else { throw Failure(message: "the kept certificate is damaged") }
+        var q = keyQuery(label)
+        q[kSecReturnRef as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data,
-              let localID = String(data: d, encoding: .utf8), Patterns.matches(localID, "[0-9a-f]{16}") else {
-            throw Failure(message: "no local id")
+        let status = SecItemCopyMatching(q as CFDictionary, &out)
+        guard status == errSecSuccess, let ref = out, CFGetTypeID(ref) == SecKeyGetTypeID() else {
+            throw Failure(message: "no key (\(status))")
         }
+        let key = ref as! SecKey
         // the key and the certificate must belong together
         guard let pub = SecKeyCopyPublicKey(key), let certPub = SecCertificateCopyKey(cert),
               let a = SecKeyCopyExternalRepresentation(pub, nil) as Data?,
               let b = SecKeyCopyExternalRepresentation(certPub, nil) as Data?, a == b else {
             throw Failure(message: "the key and the certificate don't match")
         }
+        try addCertificate(cert)
         let identity = try findIdentity(cert)
-        return MeshIdentity(der: SecCertificateCopyData(cert) as Data, localID: localID, certificate: cert,
-                            identity: identity, key: key, label: label)
+        return MeshIdentity(der: der, localID: localID, certificate: cert, identity: identity, key: key, label: label)
+    }
+
+    static func addCertificate(_ cert: SecCertificate) throws {
+        var add: [String: Any] = [kSecClass as String: kSecClassCertificate, kSecValueRef as String: cert]
+        #if os(iOS)
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        #endif
+        let status = SecItemAdd(add as CFDictionary, nil)
+        guard status == errSecSuccess || status == errSecDuplicateItem else {
+            throw Failure(message: "couldn't keep the certificate (\(status))")
+        }
     }
 
     static func create(label: String) throws -> MeshIdentity {
@@ -150,23 +171,15 @@ public final class MeshIdentity {
         guard let cert = SecCertificateCreateWithData(nil, der as CFData) else {
             throw Failure(message: "the certificate didn't parse")
         }
-        var add: [String: Any] = [kSecClass as String: kSecClassCertificate, kSecValueRef as String: cert,
-                                  kSecAttrLabel as String: "\(label).cert"]
+        try addCertificate(cert)
+        var item = metaQuery(label)
+        item[kSecValueData as String] = JSONCoding.encode(["id": localID, "cert": der.base64EncodedString()])
         #if os(iOS)
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         #endif
-        var status = SecItemAdd(add as CFDictionary, nil)
-        guard status == errSecSuccess || status == errSecDuplicateItem else {
-            throw Failure(message: "couldn't keep the certificate (\(status))")
-        }
-        var idItem = idQuery(label)
-        idItem[kSecValueData as String] = Data(localID.utf8)
-        #if os(iOS)
-        idItem[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        #endif
-        SecItemDelete(idQuery(label) as CFDictionary)
-        status = SecItemAdd(idItem as CFDictionary, nil)
-        guard status == errSecSuccess else { throw Failure(message: "couldn't keep the id (\(status))") }
+        SecItemDelete(metaQuery(label) as CFDictionary)
+        let status = SecItemAdd(item as CFDictionary, nil)
+        guard status == errSecSuccess else { throw Failure(message: "couldn't keep the identity (\(status))") }
         let identity = try findIdentity(cert)
         return MeshIdentity(der: der, localID: localID, certificate: cert, identity: identity, key: key, label: label)
     }

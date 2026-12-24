@@ -147,6 +147,7 @@ final class HTTPTests: XCTestCase {
         XCTAssertEqual(h?.method, "POST")
         XCTAssertEqual(h?.path, "/mesh/pair")
         XCTAssertEqual(h?["content-length"], "12")
+        XCTAssertEqual(h?["host"], "x", "the last header keeps its value")
         XCTAssertNil(HTTPHead.parseRequest(Data("GET /\r\n\r\n".utf8)))
         XCTAssertNil(HTTPHead.parseRequest(Data("GET / HTTP/1.1\r\nBad header\r\n\r\n".utf8)))
         XCTAssertNil(HTTPHead.parseRequest(Data("GET / HTTP/1.1\r\n Folded: x\r\n\r\n".utf8)))

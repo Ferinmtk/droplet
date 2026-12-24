@@ -41,7 +41,7 @@ final class IdentityTests: KeychainTestCase {
     func testItIsKeptAndReloaded() throws {
         let a = try identity("keep")
         let again = try MeshIdentity.loadOrCreate(label: a.label)
-        XCTAssertEqual(again.fingerprint, a.fingerprint)
+        XCTAssertEqual(again.fingerprint, a.fingerprint, MeshIdentity.lastLoadError)
         XCTAssertEqual(again.localID, a.localID)
         MeshIdentity.delete(label: a.label)
         let fresh = try MeshIdentity.loadOrCreate(label: a.label)
