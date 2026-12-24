@@ -55,12 +55,22 @@ channel itself (a browser can't serve HTTPS):
 
 One file at a time in each direction; the sender waits for the channel's
 buffer to drain before sending more (backpressure).
+
+**Addresses** (docs/iphone.md §3.6), when both sides have the "addresses" feature.
+Safari can't use mDNS, so a device the app is connected to tells it where its
+other devices are now:
+
+    S → {"t":"addresses","peers":[{"fp","a":[<IPv4>, …],"p":<UDP port>}, …]}   (itself first)
+    C → {"t":"addresses","ask":[<fp>, …]}       (the other devices it's paired with)
+
+Only devices the app asked about, only private and tailnet IPv4 addresses, capped.
 """
 
 from __future__ import annotations
 
 import asyncio
 import base64
+import ipaddress
 import json
 import logging
 import os
@@ -74,7 +84,8 @@ from ..mesh.files import safe_name, unique_path
 from ..mesh.identity import key_fingerprint, p256_spki, verify_key
 from . import PROTOCOL_VERSION
 
-FEATURES = ["cancel", "link", "rename"]   # as the mesh's hello says (mesh/node.py)
+# as the mesh's hello says (mesh/node.py), and "addresses" (docs/iphone.md §3.6)
+FEATURES = ["cancel", "link", "rename", "addresses"]
 
 log = logging.getLogger("droplet_agent.webrtc")
 
@@ -86,6 +97,12 @@ MAX_FILE = 64 * 1024 ** 3
 FILE_ID = re.compile(r"[0-9a-f]{32}")
 AUTH_TIMEOUT = 30            # an unauthenticated channel that isn't pairing closes after this
 ACK_TIMEOUT = 60
+ASK_MAX = 32                 # fingerprints the app may ask about at once
+PEERS_MAX = 16               # entries in one "addresses"
+ADDRESSES_EACH = 4           # addresses in one entry
+ADDRESSES_EVERY = 5          # seconds between two answers to an ask
+FP = re.compile(r"[0-9a-f]{64}")
+SHAREABLE = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10")]
 
 
 def encode(msg: dict) -> str:
@@ -105,6 +122,41 @@ def fits(msg: dict) -> bool:
 
 def auth_transcript(fp_key: str, fp_server: str, fp_dtls: str, nonce: str) -> bytes:
     return "\n".join(["droplet-webrtc-auth-v1", fp_key, fp_server, fp_dtls, nonce]).encode("ascii")
+
+
+def shareable(addresses, limit: int = ADDRESSES_EACH) -> list[str]:
+    """The addresses that may be told to the app: private (LAN) or tailnet IPv4 only, no repeats."""
+    out = []
+    for a in addresses or []:
+        try:
+            ip = ipaddress.ip_address(str(a))
+        except ValueError:
+            continue
+        if ip.version == 4 and any(ip in n for n in SHAREABLE) and str(ip) not in out:
+            out.append(str(ip))
+    return out[:limit]
+
+
+def address_entry(fp, addresses, port) -> dict | None:
+    """One entry of an "addresses" message, or None if there's nothing in it to tell."""
+    a = shareable(addresses)
+    if not isinstance(fp, str) or not FP.fullmatch(fp) or not a:
+        return None
+    entry = {"fp": fp, "a": a}
+    if isinstance(port, int) and not isinstance(port, bool) and 0 < port < 65536:
+        entry["p"] = port
+    return entry
+
+
+def clean_ask(v) -> list[str]:
+    """The fingerprints an app asked about: 64 lowercase hex each, no repeats, ASK_MAX at most."""
+    out = []
+    for x in v if isinstance(v, list) else []:
+        if isinstance(x, str) and FP.fullmatch(x) and x not in out:
+            out.append(x)
+            if len(out) == ASK_MAX:
+                break
+    return out
 
 
 class Host:
@@ -132,6 +184,8 @@ class Host:
     def transfer(self, conn: "Conn", fid: str, **info) -> None: pass
     # the name the browser says it has now (its auth): None, or the name it's known by here
     def renamed(self, conn: "Conn", fp: str, name) -> str | None: return None
+    # "addresses" entries for this app: this device first, then those of `ask` it may tell (§3.6)
+    def addresses_for(self, conn: "Conn", ask: list) -> list: return []
 
 
 class Conn:
@@ -153,6 +207,7 @@ class Conn:
         self._send_lock = asyncio.Lock()
         self.on_progress = None             # (file id, bytes sent) while sending
         self.features: list = []            # what the app understands besides v1 (its auth's "features")
+        self._answered = 0.0                # when an ask for addresses was last answered
 
     # --- sending ------------------------------------------------------------------
     def send(self, msg: dict) -> bool:
@@ -250,6 +305,10 @@ class Conn:
         elif t == "cancel":
             self._cancel(msg)
             self.host.deliver(self, msg)
+        elif t == "addresses":
+            if "ask" in msg and time.monotonic() - self._answered >= ADDRESSES_EVERY:
+                self._answered = time.monotonic()
+                self.send_addresses(clean_ask(msg.get("ask")))
         elif t in ("text", "unpair", "ring", "ring-stop", "perm", "link", "rename"):
             self.host.deliver(self, msg)
         elif t == "clip":
@@ -292,6 +351,28 @@ class Conn:
         self.send(welcome)
         log.info("webrtc: %s connected from %s", entry["name"], self.address)
         self.host.authenticated(self)
+        self.send_addresses([])
+
+    def send_addresses(self, ask: list) -> bool:
+        """Tell the app this device's addresses, and those of the devices in `ask` it may know (§3.6)."""
+        if "addresses" not in self.features or self.fp is None:
+            return False
+        try:
+            found = self.host.addresses_for(self, [fp for fp in ask if fp != self.fp]) or []
+        except Exception:
+            log.exception("webrtc: finding addresses for %s", self.name)
+            return False
+        peers, seen = [], set()
+        for e in found:
+            e = address_entry(e.get("fp"), e.get("a"), e.get("p")) if isinstance(e, dict) else None
+            if e is not None and e["fp"] not in seen:
+                seen.add(e["fp"])
+                peers.append(e)
+                if len(peers) == PEERS_MAX:
+                    break
+        if not peers:
+            return False
+        return self.send({"t": "addresses", "peers": peers})
 
     def _pair(self, msg: dict):
         if self.fp is not None or self.pairing is not None:

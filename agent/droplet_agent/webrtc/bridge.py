@@ -232,6 +232,42 @@ class Bridge(Host):
             log.info("webrtc: the iPhone is called %s now", e["name"])
         return e["name"] if e else None
 
+    def addresses_for(self, conn: Conn, ask: list) -> list:
+        """This computer's addresses, then the asked devices' it knows (docs/iphone.md §3.6).
+
+        Nothing while the iPhone or everything is paused. Other devices only to an iPhone
+        that's your own, and only ones this computer trusts too (never a browser): a
+        fingerprint is no secret (mDNS announces it), so asking proves nothing by itself.
+        """
+        node = self.node
+        me = node.trust.get(conn.fp)
+        if me is None or me.get("paused") or node.paused_all:
+            return []
+        out = [{"fp": node.identity.fp, "a": self.addresses(), "p": self.listener.port}]
+        if me.get("relation", "own") != "own":
+            return out
+        for fp in ask:
+            if fp in (node.identity.fp, conn.fp):
+                continue
+            e = node.trust.get(fp)
+            if e is None or e.get("source") == "browser":
+                continue
+            found, port = [], None
+            link = node.open_link(fp)
+            if link is not None and link.kind != "webrtc" and getattr(link, "address", None):
+                found.append(link.address)
+                if getattr(link, "outbound", False) and getattr(link, "port", None):
+                    port = link.port
+            directory = getattr(node, "directory", None)
+            for seen in directory.by_fp(fp) if directory is not None else []:
+                found += list(seen.addresses)
+                port = port or seen.port
+            found += list(e.get("lan") or [])
+            if e.get("tailnet_ip"):
+                found.append(e["tailnet_ip"])
+            out.append({"fp": fp, "a": found, "p": port or e.get("port") or DEFAULT_PORT})
+        return out
+
     def refuse_file(self, conn: Conn, msg: dict) -> dict | None:
         from ..mesh import perms
         entry = self.node.trust.get(conn.fp)
