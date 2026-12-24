@@ -1,0 +1,68 @@
+# DropletMesh (ios/DropletMesh): the Swift package that makes an iPhone app a mesh peer.
+# Built and tested with `swift test` on a macOS runner. The interop tests run against the
+# Linux agent from this same commit (`droplet-agent run --dry-run`), over loopback.
+name: ios-mesh
+
+on:
+  # pull requests run it; a push runs it only on the branches PRs go into
+  push:
+    branches: [main, develop]
+    paths:
+      - 'ios/DropletMesh/**'
+      - 'agent/**'
+      - '.github/workflows/ios-mesh.yml'
+  pull_request:
+    paths:
+      - 'ios/DropletMesh/**'
+      - 'agent/**'
+      - '.github/workflows/ios-mesh.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-mesh-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: swift test
+    # the Intel image: the arm64 ones are often short of capacity
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios/DropletMesh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install the agent for the interop tests
+        working-directory: .
+        run: |
+          python -m venv "$RUNNER_TEMP/agent-venv"
+          "$RUNNER_TEMP/agent-venv/bin/pip" install --quiet ./agent
+          echo "DROPLET_TEST_AGENT_PY=$RUNNER_TEMP/agent-venv/bin/python" >> "$GITHUB_ENV"
+
+      # the mesh identity lives in the Keychain: give the tests an unlocked one of their own
+      - name: A keychain for the tests
+        run: |
+          KC="$RUNNER_TEMP/mesh-test.keychain-db"
+          security create-keychain -p ci "$KC"
+          security set-keychain-settings "$KC"
+          security unlock-keychain -p ci "$KC"
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -d user -s "$KC"
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Build
+        run: swift build --build-tests
+
+      - name: Test
+        run: swift test
