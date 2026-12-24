@@ -62,10 +62,12 @@ jobs:
         if: ${{ !cancelled() && steps.gen.outcome == 'success' }}
         working-directory: ios
         run: |
+          # signed to run locally: without a signature the simulator's Keychain refuses the app
           status=0
           xcodebuild test -project Droplet.xcodeproj -scheme droplet -destination "id=${{ steps.sim.outputs.id }}" \
-            -derivedDataPath build-sim CODE_SIGNING_ALLOWED=NO > ../ui-test.log 2>&1 || status=$?
-          grep -E "Test Case .*(passed|failed)|error:|Executed|\*\* TEST" ../ui-test.log || tail -80 ../ui-test.log
+            -derivedDataPath build-sim CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
+            > ../ui-test.log 2>&1 || status=$?
+          grep -E "Test Case .*(passed|failed)|error:|Executed|\*\* TEST|^ *(Application|Window|Other|StaticText|Button|NavigationBar)," ../ui-test.log || tail -80 ../ui-test.log
           exit $status
 
       - name: Build the app (device, unsigned)

@@ -11,7 +11,11 @@ final class FirstRunUITests: XCTestCase {
         app.launch()
 
         let pair = app.buttons["Pair your first device"]
-        XCTAssertTrue(pair.waitForExistence(timeout: 30), "the first-run screen didn't show")
+        if !pair.waitForExistence(timeout: 30) {
+            print(app.debugDescription)
+            XCTFail("the first-run screen didn't show")
+            return
+        }
         XCTAssertTrue(app.descendants(matching: .any)["brand"].exists, "no logo and name at the top")
         let heading = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Drop things between")).firstMatch
         XCTAssertTrue(heading.exists, "no heading")
