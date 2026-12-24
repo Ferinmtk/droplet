@@ -26,9 +26,9 @@ and it's what this uses.
 
 Limits, by design: an iPhone pairs with computers and Android phones, not with another iPhone
 (neither can listen); a device's new address reaches the app only from
-a device it's connected to (§3.6), else the QR code is scanned again; the app works while it's open (iOS suspends web apps in
-the background, so no notifications yet); and it isn't a share-sheet
-target (iOS doesn't let web apps be one).
+a device it's connected to (§3.6), else the QR code is scanned again; the
+app works while it's open (iOS suspends web apps in the background, so no
+notifications yet); and it isn't a share-sheet target (iOS doesn't let web apps be one).
 
 ## 1. Connecting with no signalling server
 
@@ -368,8 +368,9 @@ C → {"t":"addresses","ask":[<64 hex>, …]}
   device's certificate, so a wrong address can only fail, never reach
   someone else.
 
-A device without the feature ignores the `ask`, and an app without it never
-sends one; an older app ignores `addresses`, as it does any type it doesn't
+The Linux and Mac agent and the Android app have it; the Windows app and
+the native iPhone app don't yet. A device without the feature ignores the
+`ask`, and an app without it never sends one; an older app ignores `addresses`, as it does any type it doesn't
 know.
 
 ## 4. The computer's side
