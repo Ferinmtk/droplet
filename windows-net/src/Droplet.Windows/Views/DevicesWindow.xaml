@@ -185,7 +185,7 @@
                                                AutomationProperties.Name="QR code to pair an iPhone" />
                                     </Border>
                                     <TextBlock x:Name="IphoneText" TextWrapping="Wrap" Margin="0,10,0,0">
-                                        Scan this with the iPhone's camera, or in the droplet web app (droplet.noxeratech.com/app).
+                                        Scan this with the iPhone's camera or in the droplet web app (droplet.noxeratech.com/app).
                                         The request then shows here with a four-digit code. Accept it only if the iPhone shows the same code.
                                         This QR code works for 10 minutes.
                                     </TextBlock>

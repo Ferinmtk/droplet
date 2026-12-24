@@ -12,7 +12,7 @@ namespace Droplet.Core.Tests;
 /// <summary>
 /// The iPhone link's transport (the Go helper process, driven from .NET). Its browser side is tested
 /// with real browsers by tests/iphone/test_browser.mjs; here, that it loads, listens, and
-/// answers a browser's ICE check signed with the ufrag it chose for this side, and goes when the app does.
+/// answers a browser's ICE check signed with the ufrag it chose for this side.
 /// </summary>
 public sealed class IphoneTransportTests : IDisposable
 {

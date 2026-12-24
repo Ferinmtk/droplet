@@ -9,7 +9,7 @@ namespace Droplet.Core.Iphone;
 
 /// <summary>
 /// The iPhone link in the mesh node (the reference's webrtc/bridge.py): the QR code, pairing
-/// through the node's own requests, and each connected iPhone as a link like any other
+/// through the node's own requests and each connected iPhone as a link like any other
 /// (things for it wait in the outbox until it connects, which is when the web app is open).
 /// </summary>
 public sealed class IphoneBridge : IIphoneHost, IDisposable
@@ -29,7 +29,7 @@ public sealed class IphoneBridge : IIphoneHost, IDisposable
         this.appUrl = string.IsNullOrEmpty(appUrl) ? IphoneProtocol.AppUrl : appUrl;
     }
 
-    /// <summary>The UDP port it listens on (0 until the transport has started, or with none).</summary>
+    /// <summary>The UDP port it listens on (0 until the transport has started or with none).</summary>
     public int Port => transport?.Port ?? FixedPort;
 
     /// <summary>For tests with no transport: the port the QR code says.</summary>
@@ -44,7 +44,7 @@ public sealed class IphoneBridge : IIphoneHost, IDisposable
         transport = IphoneTransport.Start(node.Identity, port, tries, Opened, log, helper);
     }
 
-    /// <summary>A browser's channel opened (the transport, or a test's fake).</summary>
+    /// <summary>A browser's channel opened (the transport or a test's fake).</summary>
     public IphoneConn Opened(IIphoneChannel channel)
     {
         var conn = new IphoneConn(this, channel);
@@ -91,7 +91,7 @@ public sealed class IphoneBridge : IIphoneHost, IDisposable
         return [.. found.Where(a => !Common.Addresses.IsTailnet(a)).Take(3), .. found.Where(Common.Addresses.IsTailnet).Take(1)];
     }
 
-    /// <summary>The link for the QR code (with a new token), or null when this PC has no address an iPhone could reach.</summary>
+    /// <summary>The link for the QR code (with a new token). Null when this PC has no address an iPhone could reach.</summary>
     public string? QrLink()
     {
         var a = Addresses();

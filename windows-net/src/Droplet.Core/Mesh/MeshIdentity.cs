@@ -258,7 +258,7 @@ public static class Certificates
 
     /// <summary>
     /// ECDSA P-256 / SHA-256 by a bare public key (a browser's SPKI, DER). The signature may
-    /// be DER, or the raw 64-byte r‖s that WebCrypto makes.
+    /// be DER or the raw 64-byte r‖s that WebCrypto makes.
     /// </summary>
     public static bool VerifyKey(byte[] spki, byte[] signature, byte[] data)
     {

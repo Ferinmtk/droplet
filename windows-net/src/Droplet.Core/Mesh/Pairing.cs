@@ -147,7 +147,7 @@ public sealed class IncomingPairings(MeshIdentity identity, TimeProvider? clock 
     /// Step 1, <c>POST /mesh/pair</c>. Returns the HTTP status and body.
     /// <paramref name="browser"/>: the iPhone web app over WebRTC (docs/iphone.md §3.2). It has
     /// a bare P-256 key (<c>key</c>, base64 SPKI) instead of a certificate; its fingerprint,
-    /// the transcript's fpI, is the key's SHA-256, and its id the first 16 hex of that.
+    /// the transcript's fpI, is the key's SHA-256 and its id the first 16 hex of that.
     /// </summary>
     public (int Status, JsonObject Body) Open(JsonObject? body, string myId, string myName, bool browser = false)
     {

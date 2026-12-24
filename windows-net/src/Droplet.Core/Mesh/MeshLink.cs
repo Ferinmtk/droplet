@@ -64,7 +64,7 @@ public sealed class MeshLink
     /// <summary>What the peer said about itself in hello or welcome.</summary>
     public JsonObject Hello { get; internal set; } = [];
 
-    /// <summary>The largest frame either way: 1 MiB, or 256 KB on an iPhone's channel.</summary>
+    /// <summary>The largest frame either way: 1 MiB (256 KB on an iPhone's channel).</summary>
     public int MaxFrame { get; init; } = MeshProtocol.MaxFrame;
 
     /// <summary>The iPhone's connection, when this link is an iPhone's data channel (docs/iphone.md).</summary>

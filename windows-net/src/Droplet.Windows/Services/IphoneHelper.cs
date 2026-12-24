@@ -7,14 +7,14 @@ namespace Droplet.Windows.Services;
 
 /// <summary>
 /// Where the iPhone link's helper (droplet-iphone.exe, docs/iphone.md) is. In the MSIX it's
-/// next to droplet.exe. The plain single-file droplet.exe carries it inside, and writes it
+/// next to droplet.exe. The plain single-file droplet.exe carries it inside and writes it
 /// once to the app's own folder, under a name with its hash, so an update brings its own.
 /// </summary>
 internal static class IphoneHelper
 {
     const string Resource = "droplet-iphone.exe";
 
-    /// <summary>The helper's path, or null when this build has none.</summary>
+    /// <summary>The helper's path (null when this build has none).</summary>
     public static string? Locate(string root, ILogger log)
     {
         var beside = Path.Combine(AppContext.BaseDirectory, IphoneTransport.HelperName);

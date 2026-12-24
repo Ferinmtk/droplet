@@ -3,7 +3,7 @@
 **Status: first slice, experimental; on by default in the Linux and Mac
 agent.** The agent and the web app (`site/app/`) work end to end in WebKit and Chromium on Linux
 (`agent/tests/e2e_iphone.mjs`). Not yet confirmed on a real iPhone (§7).
-The Android app takes part too (§4.1), and so does the Windows app (§4.2).
+The Android app takes part too (§4.1) and so does the Windows app (§4.2).
 
 An iPhone has no droplet app: an App Store app needs an Apple developer
 account and a Mac, and droplet depends on neither. A browser can't open a
@@ -433,17 +433,17 @@ The Windows app (`windows-net/`) listens for iPhones too. The transport is the
 Android app's Go code (Pion), run as a small helper process, `droplet-iphone.exe`
 (`windows-net/iphonelink`), which the app starts and talks to over its stdin and
 stdout; it exits with the app. A helper rather than a DLL: Go's runtime and .NET's
-both handle the process's signals and exceptions, and crashed each other when Go
+both handle the process's signals and exceptions and crashed each other when Go
 was loaded into .NET. The protocol on the channel (§3) is C#
-(`Droplet.Core/Iphone/`), and a connected iPhone is a link in the mesh node like
+(`Droplet.Core/Iphone/`). A connected iPhone is a link in the mesh node like
 any other (`BrowserSocket` makes the channel the WebSocket a `MeshLink` reads).
 
-- **The same UDP port and certificate**: 1739, or the next free one up to 1749,
+- **The same UDP port and certificate**: 1739 (or the next free one up to 1749)
   with the mesh certificate. The helper gets the mesh key over its stdin when it
   starts; it's never written to disk.
 - **Pairing**: Devices → Pair a device… → **Pair an iPhone** shows the QR code
   (drawn with QRCoder), with **Copy the link** and **New code**. The request then
-  shows with the 4-digit code like any other, marked as an iPhone, and "your
+  shows with the 4-digit code like any other, marked as an iPhone, with "your
   device or someone else's?".
 - **Packaging**: the MSIX has `droplet-iphone.exe` next to `droplet.exe`; the
   plain `droplet.exe` carries it inside and writes it once to
@@ -458,7 +458,7 @@ any other (`BrowserSocket` makes the channel the WebSocket a `MeshLink` reads).
   and on Windows; and `windows-net/tests/iphone/test_browser.mjs` runs the web
   app's own `rtc.js`, `crypto.js` and `Session` in WebKit and Chromium against a
   .NET node: pairing with the same code on both sides, a message, a file and the
-  clipboard each way, and unpairing. CI runs all three.
+  clipboard each way, then unpairing. CI runs all three.
 
 ## 5. Can Safari do it? (the feasibility question)
 

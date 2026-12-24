@@ -87,7 +87,7 @@ public interface IIphoneHost
     /// <summary>This PC's peer id, name and mesh fingerprint.</summary>
     (string Id, string Name, string Fp) ServerInfo();
 
-    /// <summary>A trusted browser's entry, or null.</summary>
+    /// <summary>A trusted browser's entry (null if none).</summary>
     TrustEntry? Browser(string fp);
 
     /// <summary>Whether a QR code's token is good now.</summary>
@@ -126,14 +126,14 @@ public interface IIphoneHost
     /// <summary>How this PC treats the browser, for its welcome.</summary>
     JsonObject? Perm(string fp);
 
-    /// <summary>The answer refusing a file it offers, or null to take it.</summary>
+    /// <summary>The answer refusing a file it offers (null to take it).</summary>
     JsonObject? RefuseFile(IphoneConn conn, JsonObject msg);
 
-    /// <summary>A file on its way here: its start (dir "in"), progress, or its end.</summary>
+    /// <summary>A file on its way here: its start (dir "in"), progress or its end.</summary>
     void Transfer(IphoneConn conn, string fid, string? dir = null, string? name = null, long? size = null, long? done = null,
         string? state = null, string? error = null);
 
-    /// <summary>The name the browser says it has now: null, or the name it's known by here.</summary>
+    /// <summary>The name the browser says it has now: null or the name it's known by here.</summary>
     string? Renamed(IphoneConn conn, string fp, string? name);
 
     /// <summary>Runs <paramref name="run"/> after <paramref name="delay"/>.</summary>
@@ -356,7 +356,7 @@ public sealed class IphoneConn : IIphoneReceiver
                 host.Deliver(this, text);
                 break;
             case "refused":
-                // the app paused sharing with this PC: a file it was sent waits, and goes on resume
+                // the app paused sharing with this PC: a file it was sent waits and goes on resume
                 if (msg.Str("id") is { } rid2 && waiting.TryGetValue(rid2, out var wr))
                 {
                     var why = msg.Str("why") == Perms.WhyPaused ? "paused" : "denied";
@@ -511,7 +511,7 @@ public sealed class IphoneConn : IIphoneReceiver
         }
         if (host.RefuseFile(this, msg) is { } no)
         {
-            Send(no); // files are off for it, or it's paused: its data frames are dropped
+            Send(no); // files are off for it or it's paused: its data frames are dropped
             return;
         }
         if (host.AlreadyReceived(this, fid))
@@ -604,7 +604,7 @@ public sealed class IphoneConn : IIphoneReceiver
         }
     }
 
-    /// <summary>Cancelled here: stop taking the file, delete it, and tell the app.</summary>
+    /// <summary>Cancelled here: stop taking the file, delete it and tell the app.</summary>
     public bool CancelReceive(string fid)
     {
         if (fid is null || fid.Length < 16 || !incoming.TryGetValue(fid[..16], out var f) || f.Id != fid)

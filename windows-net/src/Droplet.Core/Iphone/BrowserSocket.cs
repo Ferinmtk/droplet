@@ -7,7 +7,7 @@ namespace Droplet.Core.Iphone;
 /// <summary>
 /// An iPhone's data channel as the <see cref="WebSocket"/> a <see cref="Mesh.MeshLink"/>
 /// reads and writes, so a connected iPhone is a link like any other in the mesh node: what
-/// it sends (once it has proved who it is) is pushed in by the bridge, in order, and what
+/// it sends (once it has proved who it is) is pushed in by the bridge, in order. What
 /// the node sends goes out as text frames on the channel.
 /// </summary>
 internal sealed class BrowserSocket(IphoneConn conn) : WebSocket

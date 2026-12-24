@@ -270,7 +270,7 @@ public sealed class IphoneTransport : IDisposable
 
         public string DtlsFp => dtlsFp;
 
-        // the helper keeps each browser's buffer under 1 MB, and the pipe holds back the rest
+        // the helper keeps each browser's buffer under 1 MB and the pipe holds back the rest
         public long Buffered => 0;
 
         public bool SendText(string text) => Send(InText, Encoding.UTF8.GetBytes(text));

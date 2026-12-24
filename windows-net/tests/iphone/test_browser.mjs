@@ -1,7 +1,7 @@
 // The Windows app's iPhone link against real browser engines: the web app's own code
 // (site/app: rtc.js, crypto.js, proto.js's Session) in WebKit or Chromium pairs with a .NET
 // mesh node (host/, the iPhone link's helper behind it), checks the code is the same on both
-// sides, and sends a message, a file and the clipboard each way, then the PC unpairs it.
+// sides. It sends a message, a file and the clipboard each way, then the PC unpairs it.
 //
 //   (cd ../../iphonelink && ./build.sh) && dotnet build host -c Release
 //   PLAYWRIGHT_DIR=<node_modules with playwright-core> HOST=host/bin/Release/net10.0/IphoneHost.dll \
@@ -69,7 +69,7 @@ try {
   page.on("console", (m) => { if (m.type() === "error") console.log("  [page]", m.text()); });
   await page.goto(`http://127.0.0.1:${web.address().port}/blank.html`);
 
-  // pairing: the web app scans the PC's QR code (here: its link), and both show a code
+  // pairing: the web app scans the PC's QR code (here: its link) and both show a code
   const code = await page.evaluate(async (link) => {
     const { parsePairing, identity } = await import("/app/crypto.js");
     const { Session } = await import("/app/proto.js");
@@ -143,7 +143,7 @@ try {
   ok("192 KB of clipboard to the iPhone", (await event("clip-sent")).route === "webrtc" &&
     await waitIn("clip", () => window.got.clip.some((t) => t.length === 96 * 1024)));
 
-  // the PC unpairs it, and tells it
+  // the PC unpairs it and tells it
   send({ cmd: "unpair" });
   ok("unpairing tells the iPhone", (await event("unpaired")).told === true && await waitIn("unpair", () => window.got.unpair > 0));
 } catch (e) {

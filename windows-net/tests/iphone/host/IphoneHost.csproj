@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     A .NET mesh node with the iPhone link on, for test_browser.mjs: the web app's own code in
-    real browser engines pairs with it, and messages, files and the clipboard go both ways.
+    real browser engines pairs with it. Messages, files and the clipboard go both ways.
     Not part of the solution: the browser job builds it.
   -->
   <PropertyGroup>

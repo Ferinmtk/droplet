@@ -4,7 +4,7 @@
 // (Droplet.Core/Iphone/IphoneTransport.cs) starts and talks to over its stdin and stdout.
 //
 // A separate process rather than a library loaded into .NET: Go's runtime and .NET's both
-// handle the process's signals and exceptions, and don't share them well.
+// handle the process's signals and exceptions and don't share them well.
 //
 // Every message either way is one frame: a 4-byte big-endian length (of what follows), a
 // kind byte, an 8-byte big-endian connection id, then the data.

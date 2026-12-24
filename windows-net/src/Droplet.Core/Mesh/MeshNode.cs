@@ -425,7 +425,7 @@ public sealed partial class MeshNode : IMeshServerHandler, IAsyncDisposable
     /// <summary>The iPhone link, when it's running.</summary>
     public IphoneBridge? Iphone { get; private set; }
 
-    /// <summary>Why the iPhone link isn't running (null when it is, or wasn't asked for).</summary>
+    /// <summary>Why the iPhone link isn't running (null when it is or wasn't asked for).</summary>
     public string? IphoneOff { get; private set; }
 
     void StartIphone()
@@ -459,7 +459,7 @@ public sealed partial class MeshNode : IMeshServerHandler, IAsyncDisposable
     /// <summary>Where files from an iPhone are written while they come.</summary>
     internal string IncomingDir => Path.Combine(options.DataDir, "incoming");
 
-    /// <summary>An iPhone proved who it is: it's a link now, and what waited for it goes.</summary>
+    /// <summary>An iPhone proved who it is: it's a link now and what waited for it goes.</summary>
     internal MeshLink AddBrowserLink(IphoneConn conn)
     {
         var socket = new BrowserSocket(conn);
@@ -531,7 +531,7 @@ public sealed partial class MeshNode : IMeshServerHandler, IAsyncDisposable
 
     /// <summary>
     /// The iPhone's Send clipboard: always a tap there (a browser can't watch its clipboard),
-    /// so it's applied even with automatic clipboard sync off, and answered (docs/iphone.md §3.4).
+    /// so it's applied even with automatic clipboard sync off and answered (docs/iphone.md §3.4).
     /// </summary>
     async Task ClipFromIphoneAsync(MeshLink link, TrustEntry entry, JsonObject msg)
     {

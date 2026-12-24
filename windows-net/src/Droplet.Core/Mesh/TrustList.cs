@@ -140,7 +140,7 @@ public sealed record TrustEntry
     /// <summary>
     /// A checked entry for a browser peer (the iPhone web app, docs/iphone.md): a bare P-256
     /// public key, no certificate. Its fingerprint is the SHA-256 of the key's
-    /// SubjectPublicKeyInfo, and its id the first 16 hex of that. Throws <see cref="FormatException"/>.
+    /// SubjectPublicKeyInfo and its id the first 16 hex of that. Throws <see cref="FormatException"/>.
     /// </summary>
     public static TrustEntry MakeBrowser(string? name, string? key, string? os = "ios", string? fp = null, string? relation = null,
         IEnumerable<KeyValuePair<string, bool>>? allow = null, bool paused = false)

@@ -33,7 +33,7 @@ public sealed class IphoneTests : IAsyncLifetime
         TestDirs.Remove(root);
     }
 
-    /// <summary>The web app: a P-256 key, its own DTLS fingerprint, and what the PC sent it.</summary>
+    /// <summary>The web app: a P-256 key, its own DTLS fingerprint and what the PC sent it.</summary>
     sealed class Browser : IIphoneChannel, IDisposable
     {
         public Browser(string? dtlsFp = null, byte[]? pkcs8 = null)
