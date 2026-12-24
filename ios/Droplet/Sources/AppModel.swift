@@ -467,11 +467,12 @@ final class AppModel: ObservableObject {
     /// At most 4 redraws a second, with the speed over the last half second or so.
     private func progress(_ fp: String, _ id: String, _ done: Int64, _ total: Int64) {
         let now = Date()
-        if let (at, _) = lastProgress[id], now.timeIntervalSince(at) < 0.25, done < total { return }
+        if let last = lastProgress[id], now.timeIntervalSince(last.0) < 0.25, done < total { return }
         let prev = lastProgress[id]
         lastProgress[id] = (now, done)
         update(fp, id) { t in
-            if let (at, d0) = prev {
+            if let prev {
+                let (at, d0) = prev
                 let dt = now.timeIntervalSince(at)
                 if dt > 0 { t.rate = t.rate == 0 ? Double(done - d0) / dt : 0.7 * t.rate + 0.3 * Double(done - d0) / dt }
             }

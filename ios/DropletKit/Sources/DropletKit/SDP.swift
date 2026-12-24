@@ -28,7 +28,8 @@ public enum SDP {
 
     /// The first `a=mid:` in an SDP, "0" if none.
     public static func mid(fromSdp sdp: String) -> String {
-        for line in sdp.split(whereSeparator: { $0 == "\r" || $0 == "\n" }) where line.hasPrefix("a=mid:") {
+        // by lines: "\r\n" is one Character in Swift, so split on the scalars
+        for line in sdp.components(separatedBy: .newlines) where line.hasPrefix("a=mid:") {
             let v = line.dropFirst(6).split(separator: " ").first.map(String.init) ?? ""
             if !v.isEmpty { return v }
         }
