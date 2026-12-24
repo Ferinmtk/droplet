@@ -1,7 +1,7 @@
 name: iOS
 
 # Builds the native iPhone app on a macOS runner (there's no Mac anywhere else):
-# generates the Xcode project with XcodeGen, runs DropletKit's tests on a simulator
+# generates the Xcode project with XcodeGen, runs DropletKit's tests and a UI test on a simulator
 # and makes an unsigned .ipa (ad-hoc signed only to carry its entitlements) for SideStore,
 # AltStore or Sideloadly to sign. See ios/README.md.
 
@@ -56,6 +56,16 @@ jobs:
           status=0
           xcodebuild test -scheme DropletKit -destination "id=${{ steps.sim.outputs.id }}" > ../../dropletkit-test.log 2>&1 || status=$?
           grep -E "Test Case .*(passed|failed)|error:|Executed|\*\* TEST" ../../dropletkit-test.log || tail -80 ../../dropletkit-test.log
+          exit $status
+
+      - name: UI test (simulator)
+        if: ${{ !cancelled() && steps.gen.outcome == 'success' }}
+        working-directory: ios
+        run: |
+          status=0
+          xcodebuild test -project Droplet.xcodeproj -scheme droplet -destination "id=${{ steps.sim.outputs.id }}" \
+            -derivedDataPath build-sim CODE_SIGNING_ALLOWED=NO > ../ui-test.log 2>&1 || status=$?
+          grep -E "Test Case .*(passed|failed)|error:|Executed|\*\* TEST" ../ui-test.log || tail -80 ../ui-test.log
           exit $status
 
       - name: Build the app (device, unsigned)

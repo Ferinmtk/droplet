@@ -45,6 +45,7 @@ targets:
         LSRequiresIPhoneOS: true
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: droplet uses the camera to scan the QR code on the device you pair with.
+        NSPhotoLibraryAddUsageDescription: droplet adds the photos and videos your devices send to your photo library when you ask it to.
         NSLocalNetworkUsageDescription: droplet talks to your own devices on this Wi-Fi to send them files, links and text.
         NSBonjourServices:
           - _droplet-peer._tcp
@@ -121,8 +122,25 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         ENABLE_USER_SCRIPT_SANDBOXING: false
         GENERATE_INFOPLIST_FILE: false
+  # launches the app on a simulator and checks the first-run screen
+  DropletUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: DropletUITests
+    dependencies:
+      - target: droplet
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.droplet.app.uitests
+        TEST_TARGET_NAME: droplet
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: true
 schemes:
   droplet:
     build:
       targets:
         droplet: all
+    test:
+      targets:
+        - DropletUITests
