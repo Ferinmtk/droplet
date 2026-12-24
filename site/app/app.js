@@ -170,7 +170,7 @@ async function gotAddresses(from, entries) {
     const s = sessions.get(e.fp);
     if (s) for (const k of ["addresses", "port", "ports"]) { if (k in rec) s.peer[k] = rec[k]; else delete s.peer[k]; }
     // not reachable at the old address: try the new one now
-    if (!sessions.has(e.fp) && status.get(e.fp) !== "connecting") scheduleRetry(rec, 200);
+    if (!sessions.has(e.fp) && (status.get(e.fp) || "offline") === "offline") scheduleRetry(rec, 200);
   }
 }
 

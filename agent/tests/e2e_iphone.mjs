@@ -136,7 +136,8 @@ try {
   check("the agent makes a QR link", qr.link && qr.link.startsWith(siteUrl + "#pair="), JSON.stringify(qr));
   await page.click("#pair-start");
   await page.waitForSelector("#pair:not([hidden])");
-  await page.click("#pair summary");
+  // the paste field was once folded away under a <summary>; now it's always shown
+  if (await page.$("#pair summary")) await page.click("#pair summary");
   await sleep(300);
   await shot(page, "2-pair-scan");
   await page.fill("#pair-link", qr.link);

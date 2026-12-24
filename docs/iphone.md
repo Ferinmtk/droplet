@@ -504,6 +504,9 @@ a browser with another key refused, and unpairing from the computer.
 # unit tests (protocol, pairing, keys, QR)
 python -m pytest agent/tests/test_webrtc.py
 
+# the web app's address updates (§3.6)
+node --test agent/tests/webapp_addresses.mjs
+
 # end to end, in WebKit and Chromium (one at a time)
 npm install playwright@1.64 && npx playwright install webkit chromium-headless-shell
 PLAYWRIGHT_DIR=$PWD/node_modules PYTHON=<a python with aiortc> node agent/tests/e2e_iphone.mjs webkit
