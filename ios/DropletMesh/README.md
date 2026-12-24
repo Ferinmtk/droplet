@@ -7,7 +7,7 @@ messages, links, the clipboard, rings and files both ways, with no hub. The prot
 reference and the tests run against it.
 
 It uses only Apple's frameworks: Network (the listener, connections and Bonjour), Security
-(the Keychain and TLS) and CryptoKit. iOS 15 or later (macOS 12 for the tests).
+(the Keychain and TLS) and CryptoKit. iOS 16 or later (macOS 13 for the tests).
 
 ## What's in it
 
