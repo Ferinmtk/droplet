@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A .NET mesh node with the iPhone link on, for test_browser.mjs: the web app's own code in
+    real browser engines pairs with it, and messages, files and the clipboard go both ways.
+    Not part of the solution: the browser job builds it.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CA1303;CA2007;CA1515;CA2000</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Droplet.Core/Droplet.Core.csproj" />
+  </ItemGroup>
+</Project>

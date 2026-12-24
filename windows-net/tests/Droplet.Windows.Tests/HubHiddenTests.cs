@@ -267,7 +267,7 @@ internal static class HubHiddenScreens
         LooseXaml.ShowOffScreen(iphone);
         var withQr = LooseXaml.Shown(iphone);
         Assert.Contains("Pair an iPhone", withQr);
-        Assert.Contains("four-digit code", withQr);
+        Assert.Contains(withQr, s => s.Contains("four-digit code", StringComparison.Ordinal));
         made.Add(shoot(iphone, "10-pair-an-iphone", null));
         return made;
     }

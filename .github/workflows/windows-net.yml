@@ -236,3 +236,52 @@ jobs:
           name: linux-test-log
           path: ${{ runner.temp }}/engine.log
           if-no-files-found: ignore
+
+  iphone:
+    name: iPhone link (the web app in WebKit and Chromium against .NET)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: windows-net
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: windows-net/global.json
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: windows-net/iphonelink/go.mod
+          cache-dependency-path: windows-net/iphonelink/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build the iPhone link's helper and the test PC
+        run: |
+          ./iphonelink/build.sh
+          dotnet build tests/iphone/host/IphoneHost.csproj -c Release
+
+      - name: Playwright and its browsers
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.64.0
+          npx playwright install --with-deps webkit chromium-headless-shell
+
+      - name: WebKit
+        env:
+          PLAYWRIGHT_DIR: ${{ runner.temp }}/pw/node_modules
+          HOST: host/bin/Release/net10.0/IphoneHost.dll
+        working-directory: windows-net/tests/iphone
+        run: node test_browser.mjs webkit
+
+      - name: Chromium
+        env:
+          PLAYWRIGHT_DIR: ${{ runner.temp }}/pw/node_modules
+          HOST: host/bin/Release/net10.0/IphoneHost.dll
+        working-directory: windows-net/tests/iphone
+        run: node test_browser.mjs chromium
