@@ -28,7 +28,8 @@ concurrency:
 jobs:
   test:
     name: swift test
-    runs-on: macos-15
+    # the Intel image: the arm64 ones are often short of capacity
+    runs-on: macos-15-intel
     timeout-minutes: 40
     defaults:
       run:
