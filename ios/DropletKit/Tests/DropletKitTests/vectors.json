@@ -1,0 +1,239 @@
+{
+ "identity": {
+  "d": "KzQhXSMXV32iZ7F1CaR9_NXfR2-E0aRR5VfVvqAqdEA",
+  "spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEsArxaRpinA1/2Ho4l/LdY4YFwyE45c9wbUEKDbrUMel/cI1YViTOkdNjmU/sXSvThr2b8WkQ1K7NJNSv5Bsphg==",
+  "fp": "be087696d23bf753b3315209da600a84f5e6020b25a80cf6a53607b9c43ff584",
+  "authText": "droplet-webrtc-auth-v1\nbe087696d23bf753b3315209da600a84f5e6020b25a80cf6a53607b9c43ff584\nabababababababababababababababababababababababababababababababab\ncdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\n0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+  "authSig": "TtU4GvV4aNOCAXP1inhkpd2Ei4FUs2wqW7Z1tHR4UFOpupsG2BO8zZErXr7C5mxbjUgITzHI9KFDejG2SMfv8A=="
+ },
+ "pairing": [
+  {
+   "fpI": "1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f",
+   "fpR": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+   "nI": "0000000000000000000000000000000000000000000000000000000000000000",
+   "nR": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "transcript": "droplet-pair-v1\n1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f\ne2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2\n0000000000000000000000000000000000000000000000000000000000000000\nffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "commit": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925",
+   "code": "5303"
+  },
+  {
+   "fpI": "1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f",
+   "fpR": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+   "nI": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+   "nR": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+   "transcript": "droplet-pair-v1\n1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f\ne2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2\n0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nfedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+   "commit": "4884fdaafea47c29fea7159d0daddd9c085d6200e1359e85bb81736af6b7c837",
+   "code": "1441"
+  },
+  {
+   "fpI": "1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f",
+   "fpR": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+   "nI": "9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a",
+   "nR": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+   "transcript": "droplet-pair-v1\n1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f\ne2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2\n9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a\n5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+   "commit": "8b9d52fd75ae21d2b827872bd084d762b24fb716dc87974668ecafcfe55df678",
+   "code": "8025"
+  }
+ ],
+ "links": [
+  {
+   "text": "https://droplet.noxeratech.com/app/#pair=eyJ2IjoxLCJuIjoic2xpbSIsImkiOiI5YjE2MTcwYTJjM2Q0ZTVmIiwiZiI6InE2dXJxNnVycTZ1cnE2dXJxNnVycTZ1cnE2dXJxNnVycTZ1cnE2dXJxNnMiLCJhIjpbIjE5Mi4xNjguMS4yMCIsIjEwMC4xMDEuMTAyLjEwMyJdLCJwIjoxNzM5LCJ0IjoiQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCdyJ9",
+   "ok": {
+    "name": "slim",
+    "id": "9b16170a2c3d4e5f",
+    "fp": "abababababababababababababababababababababababababababababababab",
+    "addresses": [
+     "192.168.1.20",
+     "100.101.102.103"
+    ],
+    "port": 1739,
+    "token": "BwcHBwcHBwcHBwcHBwcHBw"
+   }
+  },
+  {
+   "text": "eyJ2IjoxLCJuIjoic2xpbSIsImkiOiI5YjE2MTcwYTJjM2Q0ZTVmIiwiZiI6InE2dXJxNnVycTZ1cnE2dXJxNnVycTZ1cnE2dXJxNnVycTZ1cnE2dXJxNnMiLCJhIjpbIjE5Mi4xNjguMS4yMCIsIjEwMC4xMDEuMTAyLjEwMyJdLCJwIjoxNzM5LCJ0IjoiQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCdyJ9",
+   "ok": {
+    "name": "slim",
+    "id": "9b16170a2c3d4e5f",
+    "fp": "abababababababababababababababababababababababababababababababab",
+    "addresses": [
+     "192.168.1.20",
+     "100.101.102.103"
+    ],
+    "port": 1739,
+    "token": "BwcHBwcHBwcHBwcHBwcHBw"
+   }
+  },
+  {
+   "text": "  eyJ2IjoxLCJuIjoic2xpbSIsImkiOiI5YjE2MTcwYTJjM2Q0ZTVmIiwiZiI6InE2dXJxNnVycTZ1cnE2dXJxNnVycTZ1cnE2dXJxNnVycTZ1cnE2dXJxNnMiLCJhIjpbIjE5Mi4xNjguMS4yMCIsIjEwMC4xMDEuMTAyLjEwMyJdLCJwIjoxNzM5LCJ0IjoiQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCdyJ9\n",
+   "ok": {
+    "name": "slim",
+    "id": "9b16170a2c3d4e5f",
+    "fp": "abababababababababababababababababababababababababababababababab",
+    "addresses": [
+     "192.168.1.20",
+     "100.101.102.103"
+    ],
+    "port": 1739,
+    "token": "BwcHBwcHBwcHBwcHBwcHBw"
+   }
+  },
+  {
+   "text": "https://example.com/",
+   "error": "That isn't a droplet pairing code."
+  },
+  {
+   "text": "#pair=eyJ2IjoyfQ",
+   "error": "That isn't a droplet pairing code."
+  },
+  {
+   "text": "#pair=eyJ2IjoxLCJuIjoic2xpbSIsImkiOiI5YjE2MTcwYTJjM2Q0ZTVmIiwiZiI6IkFBQUEiLCJhIjpbIjE5Mi4xNjguMS4yMCIsIjEwMC4xMDEuMTAyLjEwMyJdLCJwIjoxNzM5LCJ0IjoiQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCdyJ9",
+   "error": "That pairing code is damaged."
+  }
+ ],
+ "sdp": {
+  "fpHex": "abababababababababababababababab0123456789abcdef0123456789abcdef",
+  "sdpFingerprint": "AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF",
+  "answer4": "v=0\r\no=- 0 0 IN IP4 192.168.1.20\r\ns=-\r\nt=0 0\r\na=ice-lite\r\na=group:BUNDLE 0\r\nm=application 1739 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 192.168.1.20\r\na=mid:0\r\na=ice-ufrag:droplet+v1/ABCDEFGHIJKLMNOPQRSTUVWX\r\na=ice-pwd:droplet+v1/ABCDEFGHIJKLMNOPQRSTUVWX\r\na=ice-options:ice2\r\na=fingerprint:sha-256 AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB\r\na=setup:passive\r\na=sctp-port:5000\r\na=max-message-size:262144\r\na=candidate:1 1 udp 2130706431 192.168.1.20 1739 typ host\r\na=end-of-candidates\r\n",
+  "answer6": "v=0\r\no=- 0 0 IN IP6 fe80::1\r\ns=-\r\nt=0 0\r\na=ice-lite\r\na=group:BUNDLE data\r\nm=application 1740 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP6 fe80::1\r\na=mid:data\r\na=ice-ufrag:droplet+v1/abcdefghijklmnopqrstuv+/\r\na=ice-pwd:droplet+v1/abcdefghijklmnopqrstuv+/\r\na=ice-options:ice2\r\na=fingerprint:sha-256 CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD\r\na=setup:passive\r\na=sctp-port:5000\r\na=max-message-size:262144\r\na=candidate:1 1 udp 2130706431 fe80::1 1740 typ host\r\na=end-of-candidates\r\n",
+  "offerFp": "1212121212121212121212121212121212121212121212121212121212121212"
+ },
+ "urls": [
+  {
+   "v": "https://example.com/a?b=c",
+   "out": "https://example.com/a?b=c"
+  },
+  {
+   "v": "http://x.y",
+   "out": "http://x.y"
+  },
+  {
+   "v": " https://ok.com ",
+   "out": "https://ok.com"
+  },
+  {
+   "v": "ftp://x.com",
+   "out": null
+  },
+  {
+   "v": "javascript:alert(1)",
+   "out": null
+  },
+  {
+   "v": "https://exa mple.com",
+   "out": null
+  },
+  {
+   "v": "https://",
+   "out": null
+  },
+  {
+   "v": "https://a.com/​",
+   "out": null
+  },
+  {
+   "v": "HTTPS://CAPS.COM",
+   "out": "HTTPS://CAPS.COM"
+  },
+  {
+   "v": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+   "out": null
+  },
+  {
+   "v": 42,
+   "out": null
+  }
+ ],
+ "names": [
+  {
+   "v": "  my   phone ",
+   "emptyOk": false,
+   "out": "my phone"
+  },
+  {
+   "v": "",
+   "emptyOk": false,
+   "error": "The name can't be empty."
+  },
+  {
+   "v": "",
+   "emptyOk": true,
+   "out": ""
+  },
+  {
+   "v": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "emptyOk": false,
+   "error": "The name can be 40 characters at most."
+  },
+  {
+   "v": "éééééééééééééééééééééééééééééééééééééééé",
+   "emptyOk": false,
+   "out": "éééééééééééééééééééééééééééééééééééééééé"
+  },
+  {
+   "v": "bad\u0001name",
+   "emptyOk": false,
+   "error": "The name can't hold control characters."
+  },
+  {
+   "v": "tab\tok",
+   "emptyOk": false,
+   "out": "tab ok"
+  },
+  {
+   "v": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+   "emptyOk": false,
+   "out": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+  }
+ ],
+ "perms": [
+  {
+   "v": null,
+   "out": null
+  },
+  {
+   "v": 5,
+   "out": null
+  },
+  {
+   "v": {
+    "paused": true,
+    "allow": {
+     "clipboard": false,
+     "files": true,
+     "x": "no"
+    }
+   },
+   "out": {
+    "paused": true,
+    "allow": {
+     "clipboard": false,
+     "files": true
+    }
+   }
+  },
+  {
+   "v": {
+    "paused": "yes",
+    "allow": []
+   },
+   "out": {
+    "paused": false,
+    "allow": {}
+   }
+  },
+  {
+   "v": {
+    "allow": {
+     "chat": false
+    }
+   },
+   "out": {
+    "paused": false,
+    "allow": {
+     "chat": false
+    }
+   }
+  }
+ ]
+}
