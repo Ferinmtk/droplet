@@ -159,6 +159,13 @@ public sealed partial class MeshIdentity : IDisposable
     public byte[] Sign(ReadOnlySpan<byte> data) =>
         key.SignData(data, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
 
+    /// <summary>ECDSA over a SHA-256 digest already made, DER-encoded: the iPhone link's DTLS handshake asks for this.</summary>
+    public byte[] SignDigest(ReadOnlySpan<byte> digest) =>
+        key.SignHash(digest, DSASignatureFormat.Rfc3279DerSequence);
+
+    /// <summary>The private key, PKCS#8, for the iPhone link's helper process (handed over its stdin, never written anywhere).</summary>
+    internal byte[] ExportKey() => key.ExportPkcs8PrivateKey();
+
     /// <inheritdoc/>
     public void Dispose()
     {
@@ -242,6 +249,25 @@ public static class Certificates
             }
             using var rsa = cert.GetRSAPublicKey();
             return rsa is not null && rsa.VerifyData(data, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// ECDSA P-256 / SHA-256 by a bare public key (a browser's SPKI, DER). The signature may
+    /// be DER or the raw 64-byte r‖s that WebCrypto makes.
+    /// </summary>
+    public static bool VerifyKey(byte[] spki, byte[] signature, byte[] data)
+    {
+        try
+        {
+            using var ec = ECDsa.Create();
+            ec.ImportSubjectPublicKeyInfo(spki, out _);
+            var format = signature.Length == 64 ? DSASignatureFormat.IeeeP1363FixedFieldConcatenation : DSASignatureFormat.Rfc3279DerSequence;
+            return ec.VerifyData(data, signature, HashAlgorithmName.SHA256, format);
         }
         catch (CryptographicException)
         {

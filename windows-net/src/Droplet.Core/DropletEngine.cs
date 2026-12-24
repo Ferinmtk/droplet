@@ -40,6 +40,12 @@ public sealed record EngineOptions
 
     /// <summary>Logging.</summary>
     public ILoggerFactory? LoggerFactory { get; init; }
+
+    /// <summary>Run the iPhone link (when the config allows it), with this helper; null finds it next to the app.</summary>
+    public bool Iphone { get; init; }
+
+    /// <summary>Where the iPhone link's helper is; null for next to the app.</summary>
+    public string? IphoneHelper { get; init; }
 }
 
 /// <summary>
@@ -151,6 +157,8 @@ public sealed class DropletEngine : IAsyncDisposable
                 IdentityStore = Options.IdentityStore,
                 LocalAddresses = Options.LocalAddresses ?? Common.Addresses.Lan,
                 LoggerFactory = lf,
+                Iphone = Options.Iphone && cfg.Mesh.Iphone,
+                IphoneHelper = Options.IphoneHelper,
             }, Dispatcher, Options.Services);
             try
             {

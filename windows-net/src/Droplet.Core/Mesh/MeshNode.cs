@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Droplet.Core.Common;
+using Droplet.Core.Iphone;
 using Droplet.Core.Platform;
 using Droplet.Core.Remote;
 using Microsoft.Extensions.Logging;
@@ -154,6 +155,21 @@ public sealed record MeshOptions
 
     /// <summary>Logging.</summary>
     public ILoggerFactory? LoggerFactory { get; init; }
+
+    /// <summary>
+    /// Listen for iPhones (docs/iphone.md) on UDP, from <see cref="IphonePort"/> (or the mesh
+    /// port) up to 1749. Needs the transport's library; without it the node runs without the iPhone link.
+    /// </summary>
+    public bool Iphone { get; init; }
+
+    /// <summary>The iPhone link's first UDP port to try; null for the mesh port's number.</summary>
+    public int? IphonePort { get; init; }
+
+    /// <summary>The web app the iPhone QR code opens.</summary>
+    public string? IphoneAppUrl { get; init; }
+
+    /// <summary>Where the iPhone link's helper process is; null for next to the app.</summary>
+    public string? IphoneHelper { get; init; }
 }
 
 /// <summary>A pairing this device started: what to show while the owner compares the codes.</summary>
@@ -392,12 +408,184 @@ public sealed partial class MeshNode : IMeshServerHandler, IAsyncDisposable
             directory.Seen += OnSeen;
             await directory.StartAsync(Port, Txt()).ConfigureAwait(false);
         }
+        if (options.Iphone)
+        {
+            StartIphone();
+        }
         Track(Task.Run(DeliverLoopAsync, CancellationToken.None));
         Track(Task.Run(HousekeepingAsync, CancellationToken.None));
         // the gateways as they are now: a probe the thread pool starts late mustn't look at a network joined since
         var gateways = options.Gateways();
         Track(Task.Run(() => ProbeGatewaysQuietlyAsync(gateways), CancellationToken.None));
         Kick();
+    }
+
+    // --- the iPhone link (docs/iphone.md) ------------------------------------------------------
+
+    /// <summary>The iPhone link, when it's running.</summary>
+    public IphoneBridge? Iphone { get; private set; }
+
+    /// <summary>Why the iPhone link isn't running (null when it is or wasn't asked for).</summary>
+    public string? IphoneOff { get; private set; }
+
+    void StartIphone()
+    {
+        var bridge = new IphoneBridge(this, options.LoggerFactory?.CreateLogger("droplet.iphone") ?? NullLogger.Instance, options.IphoneAppUrl);
+        var first = options.IphonePort ?? Port;
+        try
+        {
+            bridge.Start(first, first is >= MeshProtocol.DefaultPort and <= 1749 ? 1749 - first + 1 : 1, options.IphoneHelper);
+            Iphone = bridge;
+            IphoneOff = null;
+            log.LogInformation("iphone: listening for iPhones on UDP port {Port}", bridge.Port);
+        }
+        catch (InvalidOperationException e)
+        {
+            bridge.Dispose();
+            IphoneOff = e.Message;
+            log.LogWarning("iphone: {Why}; the app runs without the iPhone link", e.Message);
+        }
+    }
+
+    /// <summary>For the bridge and tests: a bridge with no transport, fed by fake channels.</summary>
+    internal IphoneBridge UseIphoneBridge()
+    {
+        Iphone ??= new IphoneBridge(this, options.LoggerFactory?.CreateLogger("droplet.iphone") ?? NullLogger.Instance, options.IphoneAppUrl);
+        return Iphone;
+    }
+
+    internal IReadOnlyList<string> LocalAddresses() => options.LocalAddresses();
+
+    /// <summary>Where files from an iPhone are written while they come.</summary>
+    internal string IncomingDir => Path.Combine(options.DataDir, "incoming");
+
+    /// <summary>An iPhone proved who it is: it's a link now and what waited for it goes.</summary>
+    internal MeshLink AddBrowserLink(IphoneConn conn)
+    {
+        var socket = new BrowserSocket(conn);
+        conn.Link = socket;
+        var link = new MeshLink(socket, conn.Fp!, conn.Address, outbound: false, OnMessageAsync, OnClose, log)
+        {
+            Kind = "webrtc", MaxFrame = IphoneProtocol.MaxFrame, Browser = conn,
+        };
+        link.Hello = new JsonObject { ["name"] = conn.Name, ["os"] = "ios", ["features"] = Json.Array(conn.Features) };
+        link.Keep = true;
+        link.MarkReady();
+        AddLink(link);
+        Trust.Learn(link.Fp, os: "ios");
+        remotePerm.TryRemove(link.Fp, out _);
+        Track(link.RunAsync());
+        Kick();
+        SharingChanged?.Invoke(link.Fp);
+        return link;
+    }
+
+    /// <summary>A file from an iPhone arrived whole in <paramref name="part"/>: kept in the downloads folder under a safe, unique name. Returns where.</summary>
+    internal string BrowserReceived(TrustEntry entry, string fid, string part, string name)
+    {
+        Directory.CreateDirectory(options.Downloads);
+        string path;
+        while (true)
+        {
+            path = SafeName.Unique(options.Downloads, name);
+            try
+            {
+                File.Move(part, path, overwrite: false);
+                break;
+            }
+            catch (IOException) when (File.Exists(path))
+            {
+                // the name was taken meanwhile: pick the next
+            }
+        }
+        Completed.Add(entry.Fp, fid, path);
+        log.LogInformation("iphone: saved {Path} from {Who}", path, entry.Name);
+        services.Notifications?.Show(new Notification
+        {
+            Title = $"{entry.Label} sent a file", Body = Path.GetFileName(path), Tag = $"file-{fid}",
+            Click = new NotificationAction("Open", NotificationActionKind.OpenFile, path),
+            Buttons = [new NotificationAction("Show in folder", NotificationActionKind.ShowInFolder, path)],
+        });
+        FileReceived?.Invoke(entry, path);
+        return path;
+    }
+
+    /// <summary>An iPhone's file on its way here: its start, progress and end, for the transfer list.</summary>
+    internal void BrowserTransfer(string fp, string peer, string fid, string? dir, string? name, long? size, long? done, string? state, string? error)
+    {
+        var label = Trust.Get(fp)?.Label ?? peer;
+        if (dir == "in" && state == TransferState.Active)
+        {
+            Transfers.Start(fid, "in", fp, label, name ?? "", size ?? 0, "webrtc");
+            return;
+        }
+        if (done is { } d && state is null or TransferState.Active)
+        {
+            Transfers.Progress(fid, d);
+        }
+        if (state is TransferState.Done or TransferState.Failed or TransferState.Cancelled)
+        {
+            Transfers.Finish(fid, state, state == TransferState.Cancelled && error is null ? $"{label} cancelled it" : error);
+        }
+    }
+
+    /// <summary>
+    /// The iPhone's Send clipboard: always a tap there (a browser can't watch its clipboard),
+    /// so it's applied even with automatic clipboard sync off and answered (docs/iphone.md §3.4).
+    /// </summary>
+    async Task ClipFromIphoneAsync(MeshLink link, TrustEntry entry, JsonObject msg)
+    {
+        var text = msg.Str("text");
+        var cid = msg.Str("id") is { } id && TextIdPattern().IsMatch(id) ? id : null;
+        string? error;
+        if (string.IsNullOrEmpty(text))
+        {
+            error = "no text";
+        }
+        else if (dispatcher is null)
+        {
+            error = "this PC can't set its clipboard";
+        }
+        else
+        {
+            Dispatched?.Invoke(msg);
+            error = await dispatcher.ApplyClipAsync(text, entry.Label).ConfigureAwait(false);
+        }
+        if (cid is not null)
+        {
+            await link.SendAsync(error is null
+                ? new JsonObject { ["t"] = "ack", ["id"] = cid }
+                : new JsonObject { ["t"] = "nack", ["id"] = cid, ["error"] = error }).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Sends a file over an iPhone's channel (a browser can't fetch from the mesh port).</summary>
+    async Task<string> BrowserFileAsync(MeshLink link, IphoneConn conn, OutboxJob job)
+    {
+        Stream Open() => new FileStream(job.Path!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, true);
+        // the offer is only how a cancel here reaches this send (CancelOutAsync cancels it)
+        var offer = new Offer(job.Id, link.Fp, job.Name!, job.Size, job.Mime!, Open, () => FileChanged(job));
+        offers[job.Id] = offer;
+        try
+        {
+            if (cancelJobs.ContainsKey(job.Id))
+            {
+                return "cancelled";
+            }
+            return await conn.SendFileAsync(job.Id, job.Name!, job.Size, job.Mime!, Open,
+                stop: () => offer.Cancelled ? $"cancelled: {cancelJobs.GetValueOrDefault(job.Id) ?? "cancelled here"}"
+                    : stop.IsCancellationRequested ? "stopping"
+                    : Trust.Get(link.Fp) is null ? "refused: not trusted any more" : null,
+                progress: n => Transfers.Progress(job.Id, n), ct: stop.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return "stopping";
+        }
+        finally
+        {
+            offers.TryRemove(job.Id, out _);
+        }
     }
 
     List<KeyValuePair<string, string>> Txt() =>
@@ -776,7 +964,7 @@ public sealed partial class MeshNode : IMeshServerHandler, IAsyncDisposable
             foreach (var entry in Trust.All())
             {
                 var port = entry.Port ?? MeshProtocol.DefaultPort;
-                if (OpenLink(entry.Fp) is not null || GatewayMissed(gw, entry.Fp))
+                if (entry.IsBrowser || OpenLink(entry.Fp) is not null || GatewayMissed(gw, entry.Fp))
                 {
                     continue;
                 }
@@ -851,6 +1039,7 @@ public sealed partial class MeshNode : IMeshServerHandler, IAsyncDisposable
         {
             await link.CloseAsync(WebSocketCloseStatus.EndpointUnavailable, "going away").ConfigureAwait(false);
         }
+        Iphone?.Dispose();
         if (directory is not null)
         {
             await directory.DisposeAsync().ConfigureAwait(false);
@@ -904,7 +1093,7 @@ public sealed partial class MeshNode : IMeshServerHandler, IAsyncDisposable
     // --- trust ------------------------------------------------------------------------------
 
     /// <inheritdoc/>
-    public TrustEntry? Trusted(string fp) => Trust.Get(fp);
+    public TrustEntry? Trusted(string fp) => Trust.GetTlsPeer(fp);
 
     void OnTrustChanged()
     {
@@ -1098,9 +1287,9 @@ public sealed partial class MeshNode : IMeshServerHandler, IAsyncDisposable
         {
             return link;
         }
-        if (Trust.Get(fp) is not { } entry)
+        if (Trust.Get(fp) is not { } entry || entry.IsBrowser)
         {
-            return null;
+            return null; // an iPhone is never dialled: it connects while its web app is open
         }
         var gateFp = dialLocks.GetOrAdd(fp, _ => new SemaphoreSlim(1, 1));
         await gateFp.WaitAsync(stop.Token).ConfigureAwait(false);
@@ -1277,7 +1466,7 @@ public sealed partial class MeshNode : IMeshServerHandler, IAsyncDisposable
                 }
                 break;
             case "unpair":
-                if (entry.Source == TrustSource.Paired)
+                if (entry.Source is TrustSource.Paired or TrustSource.Browser)
                 {
                     log.LogInformation("mesh: {Who} unpaired from this device", entry.Name);
                     Trust.Remove(link.Fp);
@@ -1299,6 +1488,9 @@ public sealed partial class MeshNode : IMeshServerHandler, IAsyncDisposable
                     }
                     break;
                 }
+            case "clip" when link.Browser is not null:
+                await ClipFromIphoneAsync(link, entry, msg).ConfigureAwait(false);
+                break;
             case "input" or "media" or "cmd" or "clip" or "rpc":
                 {
                     Dispatched?.Invoke(msg);
@@ -1618,6 +1810,11 @@ public sealed partial class MeshNode : IMeshServerHandler, IAsyncDisposable
             await CancelOutAsync(jobs[0], "cancelled here", tell: true).ConfigureAwait(false);
             return new CancelResult(jobs[0].Id, "out", jobs[0].Name, jobs[0].Peer);
         }
+        if (Iphone is { } iphone && Transfers.List().FirstOrDefault(x => x.Dir == "in" && x.State == TransferState.Active && Match(x.Id)) is { } tin &&
+            iphone.CancelReceive(tin.Id))
+        {
+            return new CancelResult(tin.Id, "in", tin.Name, tin.Peer);
+        }
         throw new ArgumentException("no transfer with that id is going on (it may have finished already)");
     }
 
@@ -1729,6 +1926,10 @@ public sealed partial class MeshNode : IMeshServerHandler, IAsyncDisposable
         }
         var msg = new JsonObject { ["t"] = "clip", ["text"] = text };
         MaySend(fp, msg, entry);
+        if (entry.IsBrowser && !IphoneProtocol.Fits(msg))
+        {
+            throw new ArgumentException("too much text for the iPhone (256 KB in one message at most)", nameof(text));
+        }
         if (await DirectAsync(fp).ConfigureAwait(false) is { } link && await link.SendAsync(msg).ConfigureAwait(false))
         {
             return link.Kind;
@@ -2209,6 +2410,10 @@ public sealed partial class MeshNode : IMeshServerHandler, IAsyncDisposable
 
     async Task<string> DirectFileAsync(MeshLink link, OutboxJob job)
     {
+        if (link.Browser is { } conn)
+        {
+            return await BrowserFileAsync(link, conn, job).ConfigureAwait(false);
+        }
         var offer = new Offer(job.Id, link.Fp, job.Name!, job.Size, job.Mime!,
             () => new FileStream(job.Path!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, true),
             () => FileChanged(job))
@@ -2478,6 +2683,14 @@ public sealed partial class MeshNode : IMeshServerHandler, IAsyncDisposable
             log.LogInformation("mesh: refused to pair with {Who}", r.Info.Name);
             return null;
         }
+        if (r.Info.Browser)
+        {
+            var browser = TrustEntry.MakeBrowser(r.Info.Name, Convert.ToBase64String(r.Der), r.Info.Os.Length > 0 ? r.Info.Os : "ios", relation: relation);
+            Trust.AddBrowser(browser);
+            log.LogInformation("iphone: paired with {Who} ({Fp}), {Whose}", browser.Name, browser.Fp, browser.IsOther ? "someone else's" : "your own device");
+            Paired?.Invoke(browser);
+            return browser;
+        }
         var entry = TrustEntry.Make(r.Info.Id, r.Info.Name, Certificates.ToPem(r.Der), TrustSource.Paired, os: r.Info.Os, relation: relation);
         Trust.AddPaired(entry);
         accepted[entry.Fp] = DateTimeOffset.UtcNow;
@@ -2494,7 +2707,7 @@ public sealed partial class MeshNode : IMeshServerHandler, IAsyncDisposable
     public async Task<bool> UnpairAsync(string fp)
     {
         var entry = EntryOf(fp);
-        if (entry.Source != TrustSource.Paired)
+        if (entry.Source is not (TrustSource.Paired or TrustSource.Browser))
         {
             throw new InvalidOperationException($"{entry.Name} is trusted because your hub lists it. Remove it on the hub, and every device stops trusting it.");
         }

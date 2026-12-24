@@ -176,6 +176,27 @@
                                 <Button Content="Pair" Style="{StaticResource PlainButton}" DockPanel.Dock="Right" Margin="8,0,0,0" Click="PairAddress_Click" />
                                 <TextBox x:Name="Address" AutomationProperties.Name="Address" />
                             </DockPanel>
+                            <TextBlock Text="An iPhone (it uses the droplet web app, no App Store app needed)" Style="{StaticResource Caption}" Margin="0,12,0,4" />
+                            <Button x:Name="IphoneButton" Content="Pair an iPhone" Style="{StaticResource PlainButton}" HorizontalAlignment="Left" Click="PairIphone_Click" />
+                            <Border x:Name="IphoneCard" Style="{StaticResource Banner}" Margin="0,10,0,0" Visibility="Collapsed">
+                                <StackPanel>
+                                    <Border Background="White" Padding="12" HorizontalAlignment="Left" CornerRadius="6">
+                                        <Image x:Name="IphoneQr" Width="232" Height="232" RenderOptions.BitmapScalingMode="NearestNeighbor"
+                                               AutomationProperties.Name="QR code to pair an iPhone" />
+                                    </Border>
+                                    <TextBlock x:Name="IphoneText" TextWrapping="Wrap" Margin="0,10,0,0">
+                                        Scan this with the iPhone's camera or in the droplet web app (droplet.noxeratech.com/app).
+                                        The request then shows here with a four-digit code. Accept it only if the iPhone shows the same code.
+                                        This QR code works for 10 minutes.
+                                    </TextBlock>
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                        <Button Content="Copy the link" Style="{StaticResource PlainButton}" Margin="0,0,8,0" Click="IphoneCopy_Click"
+                                                ToolTip="For an iPhone that can't scan: paste the link in the web app" />
+                                        <Button Content="New code" Style="{StaticResource PlainButton}" Margin="0,0,8,0" Click="PairIphone_Click" />
+                                        <Button Content="Hide" Style="{StaticResource PlainButton}" Click="IphoneHide_Click" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
                             <Border x:Name="PairProgress" Style="{StaticResource Banner}" Margin="0,14,0,0" Visibility="Collapsed">
                                 <StackPanel>
                                     <TextBlock x:Name="PairText" TextWrapping="Wrap" />

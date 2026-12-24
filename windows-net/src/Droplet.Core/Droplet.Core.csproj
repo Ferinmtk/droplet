@@ -13,6 +13,17 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <!--
+      The iPhone link's transport (iphonelink/, Go with Pion), a helper process, when it
+      was built: droplet-iphone.exe for Windows, droplet-iphone here (for the tests).
+      Without it the app runs without the iPhone link.
+    -->
+    <None Include="../../iphonelink/out/droplet-iphone*.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" Link="droplet-iphone.exe" Visible="false" />
+    <None Include="../../iphonelink/out/droplet-iphon?" Condition="'$(OS)' != 'Windows_NT'"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" Link="droplet-iphone" Visible="false" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Droplet.Core.Tests" />
   </ItemGroup>
 </Project>

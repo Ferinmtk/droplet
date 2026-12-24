@@ -11,11 +11,15 @@ on:
     branches: ['**']
     paths:
       - 'windows-net/**'
+      - 'android/iphonelink/**'
+      - 'site/app/**'
       - '.github/workflows/windows-net.yml'
     tags: ['v*']
   pull_request:
     paths:
       - 'windows-net/**'
+      - 'android/iphonelink/**'
+      - 'site/app/**'
       - '.github/workflows/windows-net.yml'
   workflow_dispatch:
 
@@ -47,6 +51,17 @@ jobs:
         with:
           global-json-file: windows-net/global.json
 
+      # the iPhone link's transport: the Android app's Go code (Pion) as a helper process,
+      # droplet-iphone.exe; the exe and the MSIX carry it
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: windows-net/iphonelink/go.mod
+          cache-dependency-path: windows-net/iphonelink/go.sum
+
+      - name: Build the iPhone link's transport
+        shell: bash
+        run: ./iphonelink/build.sh
+
       - name: Version
         id: version
         run: |
@@ -69,7 +84,15 @@ jobs:
 
       # The test projects are Microsoft.Testing.Platform apps: run them directly. The interop
       # tests need Linux (the reference agent), so they're left to the Linux job.
+      # the iPhone link's transport first, on its own: it starts the helper
+      - name: iPhone transport tests
+        env:
+          DROPLET_IPHONE_REQUIRED: '1'
+        run: ./tests/Droplet.Core.Tests/bin/Release/net10.0/Droplet.Core.Tests.exe -class Droplet.Core.Tests.IphoneTransportTests -reporter verbose
+
       - name: Core tests (unit)
+        env:
+          DROPLET_IPHONE_REQUIRED: '1'
         run: ./tests/Droplet.Core.Tests/bin/Release/net10.0/Droplet.Core.Tests.exe -namespace- Droplet.Core.Tests.Interop
 
       # they also render some windows to PNG (DROPLET_SHOTS), kept as an artifact for reviewing the UI
@@ -99,6 +122,11 @@ jobs:
           dotnet publish src/Droplet.Windows/Droplet.Windows.csproj -c Release -r win-x64 --self-contained
           -p:PublishSingleFile=false -p:PublishTrimmed=false -p:Version=${{ steps.version.outputs.version }}
           -o artifacts/app
+
+      # the iPhone link's helper sits next to droplet.exe in the MSIX
+      - name: Check the MSIX has the iPhone link's helper
+        run: |
+          if (-not (Test-Path artifacts/app/droplet-iphone.exe)) { throw "droplet-iphone.exe isn't in the MSIX's app folder" }
 
       - name: Make a throwaway test certificate
         id: cert
@@ -189,11 +217,21 @@ jobs:
           python -m venv .venv
           .venv/bin/pip install -q -r requirements.txt
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: windows-net/iphonelink/go.mod
+          cache-dependency-path: windows-net/iphonelink/go.sum
+
+      # the iPhone link's helper, for Windows and for Linux (the Core tests run it here)
+      - name: Build the iPhone link's transport
+        run: ./iphonelink/build.sh
+
       - name: Build
         run: dotnet build tests/Droplet.Core.Tests/Droplet.Core.Tests.csproj -c Release
 
       - name: Core tests (unit and interop)
         env:
+          DROPLET_IPHONE_REQUIRED: '1'
           DROPLET_TEST_LOG: ${{ runner.temp }}/engine.log
         run: ./tests/Droplet.Core.Tests/bin/Release/net10.0/Droplet.Core.Tests
 
@@ -203,3 +241,52 @@ jobs:
           name: linux-test-log
           path: ${{ runner.temp }}/engine.log
           if-no-files-found: ignore
+
+  iphone:
+    name: iPhone link (the web app in WebKit and Chromium against .NET)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: windows-net
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: windows-net/global.json
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: windows-net/iphonelink/go.mod
+          cache-dependency-path: windows-net/iphonelink/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build the iPhone link's helper and the test PC
+        run: |
+          ./iphonelink/build.sh
+          dotnet build tests/iphone/host/IphoneHost.csproj -c Release
+
+      - name: Playwright and its browsers
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.64.0
+          npx playwright install --with-deps webkit chromium-headless-shell
+
+      - name: WebKit
+        env:
+          PLAYWRIGHT_DIR: ${{ runner.temp }}/pw/node_modules
+          HOST: host/bin/Release/net10.0/IphoneHost.dll
+        working-directory: windows-net/tests/iphone
+        run: node test_browser.mjs webkit
+
+      - name: Chromium
+        env:
+          PLAYWRIGHT_DIR: ${{ runner.temp }}/pw/node_modules
+          HOST: host/bin/Release/net10.0/IphoneHost.dll
+        working-directory: windows-net/tests/iphone
+        run: node test_browser.mjs chromium

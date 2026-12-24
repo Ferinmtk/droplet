@@ -153,6 +153,8 @@ internal sealed class AppHost : IAsyncDisposable
             IdentityStore = new ProtectedIdentityStore(Paths.MeshConfigDir, new DpapiProtector()),
             App = "droplet-windows/" + (typeof(AppHost).Assembly.GetName().Version?.ToString(3) ?? "2"),
             LoggerFactory = logs,
+            Iphone = true,
+            IphoneHelper = IphoneHelper.Locate(Paths.Root, log),
         });
         Attach(engine);
         Engine = engine;
