@@ -165,9 +165,9 @@ class IphoneTest {
         return code
     }
 
-    private fun auth(node: MeshNode, b: Browser): JSONObject {
+    private fun auth(node: MeshNode, b: Browser, features: List<String> = listOf("cancel", "link", "rename")): JSONObject {
         b.send(JSONObject().put("t", "auth").put("v", 1).put("key", b.spki).put("name", "Ferrin's iPhone")
-            .put("features", org.json.JSONArray(listOf("cancel", "link", "rename")))
+            .put("features", org.json.JSONArray(features))
             .put("sig", b.sign(Iphone.authTranscript(b.fp, node.identity.fp, b.dtlsFp, b.conn.nonce))))
         val end = System.currentTimeMillis() + 10_000
         while (System.currentTimeMillis() < end) {
@@ -395,5 +395,94 @@ class IphoneTest {
         val e = again.get(b.fp)!!
         assertTrue(e.isBrowser)
         assertEquals(b.spki, e.key)
+    }
+
+    // --- addresses (§3.6) ---------------------------------------------------------------
+
+    /** The types of the text frames that come before the answer to a ping. */
+    private fun typesUntilPong(b: Browser): List<String> {
+        b.send(JSONObject().put("t", "ping"))
+        val types = mutableListOf<String>()
+        while (true) {
+            val f = b.got.poll(10, TimeUnit.SECONDS) ?: fail("no pong")
+            if (f !is String) continue
+            val t = JSONObject(f).optString("t")
+            if (t == "pong") return types
+            types += t
+        }
+    }
+
+    private fun fps(m: JSONObject): List<String> = (0 until m.getJSONArray("peers").length()).map { m.getJSONArray("peers").getJSONObject(it).getString("fp") }
+
+    @Test
+    fun only_private_and_tailnet_ipv4_addresses_are_shared() {
+        val got = Iphone.shareable(listOf("192.168.8.11", "8.8.8.8", "127.0.0.1", "169.254.1.2", "10.1.2.3", "fd00::1",
+            "100.101.102.103", "172.20.0.5", "172.32.0.1", "nonsense", "192.168.8.11", "192.168.001.1"))
+        assertEquals(listOf("192.168.8.11", "10.1.2.3", "100.101.102.103", "172.20.0.5"), got)
+        assertNull(Iphone.addressEntry("ab".repeat(32), listOf("8.8.8.8"), 1739))
+        assertNull(Iphone.addressEntry("AB".repeat(32), listOf("10.0.0.1"), 1739))
+        assertFalse(Iphone.addressEntry("ab".repeat(32), listOf("10.0.0.1"), 0)!!.has("p"))
+        val ask = Iphone.cleanAsk(org.json.JSONArray(listOf("ab".repeat(32), "ab".repeat(32), "x", 5) + (0 until 40).map { "%064x".format(it) }))
+        assertEquals("ab".repeat(32), ask[0])
+        assertEquals(Iphone.ASK_MAX, ask.size)
+        assertEquals(emptyList<String>(), Iphone.cleanAsk("nope"))
+    }
+
+    @Test
+    fun the_phone_tells_its_own_iphone_where_its_other_devices_are() {
+        val (node, bridge) = setup()
+        val (laptop) = setup()
+        val (stranger) = setup()
+        node.trust.addPaired(TrustList.makeEntry(peerId = laptop.peerId, name = "t15", certPem = laptop.identity.pem,
+            source = TrustList.SOURCE_PAIRED, lan = listOf("192.168.8.11", "8.8.4.4"), port = 1740, tailnetIp = "100.64.9.9"))
+        node.trust.addPaired(TrustList.makeEntry(peerId = stranger.peerId, name = "x", certPem = stranger.identity.pem,
+            source = TrustList.SOURCE_PAIRED, lan = listOf("192.168.8.30")))
+        val b = Browser()
+        pair(node, bridge, b)
+        assertEquals("addresses", auth(node, b, listOf("addresses")).getJSONArray("features").getString(3))
+        val first = b.next("addresses")
+        assertEquals(listOf(node.identity.fp), fps(first))
+        val me = first.getJSONArray("peers").getJSONObject(0)
+        assertEquals("[\"192.168.1.20\",\"100.101.102.103\"]", me.getJSONArray("a").toString())
+        assertEquals(1739, me.getInt("p"))
+
+        val other = Browser()
+        node.trust.addBrowser(TrustList.makeBrowserEntry(name = "Bob's iPhone", key = other.spki))
+        b.send(JSONObject().put("t", "addresses").put("ask", org.json.JSONArray(listOf(laptop.identity.fp, other.fp, "ef".repeat(32)))))
+        val answer = b.next("addresses")
+        assertEquals("never a browser, nor one not asked about", listOf(node.identity.fp, laptop.identity.fp), fps(answer))
+        val l = answer.getJSONArray("peers").getJSONObject(1)
+        assertEquals("[\"192.168.8.11\",\"100.64.9.9\"]", l.getJSONArray("a").toString())
+        assertEquals(1740, l.getInt("p"))
+        // a second ask straight away isn't answered
+        b.send(JSONObject().put("t", "addresses").put("ask", org.json.JSONArray(listOf(laptop.identity.fp))))
+        assertFalse("addresses" in typesUntilPong(b))
+    }
+
+    @Test
+    fun someone_elses_iphone_hears_only_the_phones_own_addresses() {
+        val (node, bridge) = setup()
+        val (laptop) = setup()
+        node.trust.addPaired(TrustList.makeEntry(peerId = laptop.peerId, name = "t15", certPem = laptop.identity.pem,
+            source = TrustList.SOURCE_PAIRED, lan = listOf("192.168.8.11")))
+        val b = Browser()
+        pair(node, bridge, b, Perms.OTHER_DEVICE)
+        auth(node, b, listOf("addresses"))
+        b.next("addresses")
+        b.send(JSONObject().put("t", "addresses").put("ask", org.json.JSONArray(listOf(laptop.identity.fp))))
+        assertEquals(listOf(node.identity.fp), fps(b.next("addresses")))
+        // and nothing at all while it's paused
+        node.trust.setPerms(b.fp, paused = true)
+        assertEquals(emptyList<Any>(), bridge.addressesFor(b.conn, listOf(laptop.identity.fp)))
+    }
+
+    @Test
+    fun an_app_without_the_feature_hears_no_addresses() {
+        val (node, bridge) = setup()
+        val b = Browser()
+        pair(node, bridge, b)
+        auth(node, b)
+        b.send(JSONObject().put("t", "addresses").put("ask", org.json.JSONArray()))
+        assertFalse("addresses" in typesUntilPong(b))
     }
 }

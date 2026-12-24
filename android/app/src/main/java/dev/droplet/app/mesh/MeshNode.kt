@@ -920,6 +920,26 @@ class MeshNode(
         return out.sortedBy { it.third == "tailnet" }.distinctBy { it.first to it.second }
     }
 
+    /**
+     * Where [entry] is now, freshest first, for the iPhone app (docs/iphone.md §3.6): an open
+     * link's address, then what mDNS says, then the trust list. And the port it's on, if known.
+     */
+    fun knownAddresses(entry: TrustList.Entry): Pair<List<String>, Int?> {
+        val out = ArrayList<String>()
+        var port: Int? = null
+        openLink(entry.fp)?.takeIf { it !is BrowserLink }?.let { link ->
+            out += link.address
+            if (link.outbound) port = link.port
+        }
+        directory?.peers()?.filter { it.fp == entry.fp }?.forEach { s ->
+            out += s.addresses
+            if (port == null) port = s.port
+        }
+        out += entry.lan
+        entry.tailnetIp?.let { out += it }
+        return out.distinct() to port
+    }
+
     fun openLink(fp: String): Link? =
         links[fp]?.let { l -> synchronized(l) { l.filter { it.isReady && !it.closed }.maxByOrNull { it.opened } } }
 
