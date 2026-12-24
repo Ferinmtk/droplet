@@ -20,7 +20,7 @@ public protocol DataChannel: AnyObject, Sendable {
     func close()
 }
 
-/// An open channel, and what the connection learned.
+/// An open channel and what the connection learned.
 public struct OpenedChannel: Sendable {
     public let channel: DataChannel
     /// SHA-256 of this side's DTLS certificate, 64 lowercase hex (from our own offer)

@@ -47,7 +47,7 @@ public enum Check {
         public var errorDescription: String? { message }
     }
 
-    /// A name typed here (this iPhone's, or a nickname): spaces collapsed, 1 to 40 characters,
+    /// A name typed here (this iPhone's or a nickname): spaces collapsed, 1 to 40 characters,
     /// no control characters. Throws with the reason.
     public static func name(_ v: String, what: String = "The name", emptyOk: Bool = false) throws -> String {
         if v.unicodeScalars.contains(where: { isHidden($0.value, allowTabNewline: true) }) {

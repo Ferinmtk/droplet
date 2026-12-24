@@ -12,7 +12,7 @@ public struct Peer: Codable, Identifiable, Equatable, Sendable {
     public var addresses: [String]
     /// its UDP port for iPhones (from the QR code)
     public var port: Int
-    /// this iPhone's own Pause for it (enforced here, and told to it)
+    /// this iPhone's own Pause for it (enforced here and told to it)
     public var paused: Bool
     public var pairedAt: Double
 
@@ -30,7 +30,7 @@ public struct Peer: Codable, Identifiable, Equatable, Sendable {
     public var shown: String { (nickname?.isEmpty == false ? nickname : nil) ?? name }
     public var target: PeerTarget { PeerTarget(fp: fp, name: name, addresses: addresses, port: port) }
 
-    /// Puts `address` first (it just worked, or the network says it's there now), keeping the
+    /// Puts `address` first (it just worked or the network says it's there now), keeping the
     /// others after it, at most 6.
     public mutating func prefer(_ address: String) -> Bool {
         if addresses.first == address { return false }
@@ -48,7 +48,7 @@ public struct ChatMessage: Codable, Identifiable, Equatable, Sendable {
     public var kind: String
     public var body: String
     public var ts: Double
-    /// "failed", or nil
+    /// "failed" or nil
     public var state: String?
     public var error: String?
 

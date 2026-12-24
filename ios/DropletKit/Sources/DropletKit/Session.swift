@@ -254,7 +254,7 @@ public actor Session {
 
     // MARK: pause and permissions
 
-    /// Pause on this iPhone: tell the device (so it holds what it would send), and refuse
+    /// Pause on this iPhone: tell the device (so it holds what it would send) and refuse
     /// whatever comes while paused.
     public func setPaused(_ on: Bool) {
         paused = on
@@ -337,7 +337,7 @@ public actor Session {
         try? send(["t": "rename", "name": name])
     }
 
-    /// Stops a file on its way: one being sent, or one arriving.
+    /// Stops a file on its way: one being sent or one arriving.
     @discardableResult
     public func cancel(_ id: String) -> Bool {
         let key = String(id.prefix(16))

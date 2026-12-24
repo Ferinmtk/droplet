@@ -18,7 +18,7 @@ final class VectorTests: XCTestCase {
         XCTAssertEqual(me.spkiB64, id["spki"])
         XCTAssertEqual(me.fp, id["fp"])
         XCTAssertEqual(me.peerId, String(id["fp"]!.prefix(16)))
-        // the same transcript, and a WebCrypto signature (raw r‖s) verifies here
+        // the same transcript and a WebCrypto signature (raw r‖s) verifies here
         XCTAssertEqual(Pairing.authTranscript(me.fp, String(repeating: "ab", count: 32), String(repeating: "cd", count: 32), String(repeating: "0f", count: 16)), id["authText"])
         let sig = try P256.Signing.ECDSASignature(rawRepresentation: Enc.b64urlDecode(id["authSig"]!)!)
         XCTAssertTrue(me.privateKey.publicKey.isValidSignature(sig, for: Data(id["authText"]!.utf8)))

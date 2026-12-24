@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a pairing QR code says (docs/iphone.md §2):
-/// `https://…/app/#pair=<base64url JSON>`, or just the base64url.
+/// `https://…/app/#pair=<base64url JSON>` or just the base64url.
 public struct PairingLink: Equatable, Sendable {
     public var name: String
     public var id: String

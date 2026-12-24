@@ -27,7 +27,7 @@ public struct Identity: Sendable {
         Enc.b64(try privateKey.signature(for: Data(text.utf8)).rawRepresentation)
     }
 
-    /// The key in `store`, or a new one kept there.
+    /// The key in `store` or a new one kept there.
     public static func loadOrCreate(_ store: KeyStore) throws -> Identity {
         if let raw = try store.load(), let key = try? P256.Signing.PrivateKey(rawRepresentation: raw) {
             return Identity(privateKey: key)

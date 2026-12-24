@@ -7,7 +7,7 @@ public enum Droplet {
 }
 
 /// Hex and base64 the way site/app/crypto.js writes them: lowercase hex, standard base64
-/// with padding, and base64url (no padding) read leniently.
+/// with padding and base64url (no padding) read leniently.
 public enum Enc {
     public static func hex<D: Sequence>(_ bytes: D) -> String where D.Element == UInt8 {
         bytes.map { String(format: "%02x", $0) }.joined()
