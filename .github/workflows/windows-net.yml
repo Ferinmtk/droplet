@@ -123,6 +123,11 @@ jobs:
           -p:PublishSingleFile=false -p:PublishTrimmed=false -p:Version=${{ steps.version.outputs.version }}
           -o artifacts/app
 
+      # the iPhone link's helper sits next to droplet.exe in the MSIX
+      - name: Check the MSIX has the iPhone link's helper
+        run: |
+          if (-not (Test-Path artifacts/app/droplet-iphone.exe)) { throw "droplet-iphone.exe isn't in the MSIX's app folder" }
+
       - name: Make a throwaway test certificate
         id: cert
         run: |
