@@ -974,3 +974,28 @@ def test_devices_that_asked_are_limited_and_forgotten():
     for _ in range(hotspot.MAX_HELLOS):
         assert k.answer(None, "10.0.0.2", {})[0] == 200
     assert k.answer(None, "10.0.0.2", {})[0] == 429
+
+
+def test_a_folder_for_each_device_is_made_safe(tmp_path):
+    from droplet_agent.mesh.files import device_folder
+    assert device_folder(tmp_path, "iPhone") == tmp_path / "iPhone"
+    assert device_folder(tmp_path, "Ana's Pixel/2") == tmp_path / "Ana's Pixel-2"
+    assert device_folder(tmp_path, "../..").parent == tmp_path        # never climbs out
+    assert device_folder(tmp_path, "") == tmp_path / "device"
+    assert device_folder(tmp_path, None) == tmp_path / "device"
+    assert device_folder(tmp_path, ".hidden") == tmp_path / "hidden"
+
+
+def test_files_land_in_the_device_folder_only_when_asked(tmp_path):
+    a, b = make_node(tmp_path, "a"), make_node(tmp_path, "b")
+    try:
+        trust_each_other(a, b)
+        assert a.downloads_for(b.identity.fp) == a.downloads          # off by default
+        a.folder_per_device = lambda: True
+        assert a.downloads_for(b.identity.fp) == a.downloads / "b"
+        assert a.downloads_for(None) == a.downloads
+        a.folder_per_device = lambda: 1 / 0                            # a broken setting falls back
+        assert a.downloads_for(b.identity.fp) == a.downloads
+    finally:
+        a.close()
+        b.close()

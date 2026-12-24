@@ -1,6 +1,7 @@
 """Send with Droplet in the file managers' menus (filemenu.py)."""
 
 import os
+import sys
 import shlex
 import stat
 import threading
@@ -188,6 +189,7 @@ def test_no_kde_no_service_menu(monkeypatch, isolated_home):
     assert not (isolated_home / "data/nautilus").exists()
 
 
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="the file manager menus are Linux only")
 def test_trust_list_changes_regenerate_the_menus(desktops, tmp_path, monkeypatch):
     from droplet_agent.mesh.trust import TrustList, make_browser_entry
     import base64

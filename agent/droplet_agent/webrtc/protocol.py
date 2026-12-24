@@ -173,7 +173,7 @@ class Host:
     def deliver(self, conn: "Conn", msg: dict) -> None: pass
     def received(self, conn: "Conn", fid: str, path: Path) -> None: pass
     def already_received(self, conn: "Conn", fid: str) -> bool: return False
-    def downloads(self) -> Path: raise NotImplementedError
+    def downloads(self, fp: str | None = None) -> Path: raise NotImplementedError
     def closed(self, conn: "Conn") -> None: pass
     # per-device permissions (mesh/perms.py): how this computer treats the browser, for its
     # welcome; and the answer refusing a file it offers (None: take it)
@@ -427,7 +427,7 @@ class Conn:
         key = bytes.fromhex(fid[:16])
         if key in self._incoming:
             return
-        d = self.host.downloads()
+        d = self.host.downloads(self.fp)
         try:
             d.mkdir(parents=True, exist_ok=True)
             free = os.statvfs(d).f_bavail * os.statvfs(d).f_frsize

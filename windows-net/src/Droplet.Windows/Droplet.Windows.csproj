@@ -53,6 +53,14 @@
     <EmbeddedResource Include="Assets\tray-live.ico" LogicalName="tray-live.ico" />
     <EmbeddedResource Include="Assets\tray-paused.ico" LogicalName="tray-paused.ico" />
   </ItemGroup>
+  <ItemGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <!-- the plain droplet.exe carries the iPhone link's helper inside and writes it out on first use (Services/IphoneHelper.cs) -->
+    <EmbeddedResource Include="../../iphonelink/out/droplet-iphone*.exe" LogicalName="droplet-iphone.exe" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- draws the "Pair an iPhone" QR code -->
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Droplet.Windows.Tests" />
   </ItemGroup>

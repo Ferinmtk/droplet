@@ -74,6 +74,9 @@ public sealed class MeshSettings
     /// again (docs/mesh.md §9.9). Each device can also be paused on its own (the trust list).
     /// </summary>
     [JsonPropertyName("paused")] public bool Paused { get; set; }
+
+    /// <summary>Listen for iPhones (docs/iphone.md) on UDP, from the mesh port's number.</summary>
+    [JsonPropertyName("iphone")] public bool Iphone { get; set; } = true;
 }
 
 /// <summary>

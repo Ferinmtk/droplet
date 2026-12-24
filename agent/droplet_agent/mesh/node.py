@@ -242,8 +242,10 @@ class MeshNode:
     def __init__(self, host: Host, *, config_dir: Path, data_dir: Path, downloads: Path,
                  port: int | None = None, max_rate: int = 0, dry_run: bool = False, announce: bool = True,
                  local_addresses=None, retry_every: float = RETRY_EVERY, control: bool = True,
-                 session_env=None, gateways=None):
+                 session_env=None, gateways=None, folder_per_device=None):
         self.host = host
+        # asked each time a file arrives, so the switch works without a restart
+        self.folder_per_device = folder_per_device or (lambda: False)
         self.config_dir, self.data_dir, self.downloads = config_dir, data_dir, downloads
         self.want_port, self.dry_run, self.announce = port, dry_run, announce
         self.retry_every = retry_every
@@ -342,6 +344,17 @@ class MeshNode:
 
     def perm_for(self, fp: str) -> dict:
         return perms.remote_view(self.trust.get(fp), self.paused_all)
+
+    def downloads_for(self, fp: str | None) -> Path:
+        """Where a file from [fp] lands: the downloads folder, or its own folder in it when asked for."""
+        try:
+            on = bool(self.folder_per_device())
+        except Exception:
+            on = False
+        if not on or not fp:
+            return self.downloads
+        from .files import device_folder
+        return device_folder(self.downloads, self.label(self.trust.get(fp)))
 
     @staticmethod
     def label(entry: dict | None) -> str:
@@ -966,7 +979,7 @@ class MeshNode:
         self.transfers.start(oid, direction="in", fp=fp, peer=entry["name"], name=name, size=size)
         try:
             log.info("mesh: receiving %s (%d bytes) from %s", name, size, entry["name"])
-            path = download(self.identity, fp, hosts, oid, name, size, self.downloads,
+            path = download(self.identity, fp, hosts, oid, name, size, self.downloads_for(fp),
                             on_progress=lambda got, _size: self.transfers.progress(oid, got),
                             cancelled=lambda: key in self._dl_cancel)
             self.completed.add(fp, oid, str(path))

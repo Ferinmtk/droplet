@@ -172,6 +172,7 @@ def start_mesh(agent, cfg: dict, *, dry_run: bool):
         announce=m.get("announce", True) is not False,
         local_addresses=lan_addresses,
         session_env=env.session_env(),
+        folder_per_device=lambda: bool((config.load().get("mesh") or {}).get("folder_per_device")),
     )
     host.node = node
     agent.peers_broadcast = node.broadcast

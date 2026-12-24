@@ -116,6 +116,8 @@ internal static class Destinations
             {
                 "lan" => "on Wi-Fi",
                 "tailnet" => "via Tailscale",
+                "webrtc" => "connected",
+                _ when e.IsBrowser => "offline (open droplet on it)",
                 _ when viaHub => "via the hub",
                 _ when p.Nearby => "nearby",
                 _ => "offline",
@@ -124,7 +126,7 @@ internal static class Destinations
             {
                 Key = "peer:" + e.Fp, Name = e.Label, RealName = e.Nickname.Length > 0 ? e.Name : "", Nickname = e.Nickname,
                 TakesLinks = p.Features?.Contains("link") == true, Fp = e.Fp, HubDeviceId = dev?.Id, Route = route,
-                Online = p.Link is not null || viaHub || p.Nearby, Paired = e.Source == TrustSource.Paired, Os = e.Os, Caps = e.Caps,
+                Online = p.Link is not null || viaHub || p.Nearby, Paired = e.Source is TrustSource.Paired or TrustSource.Browser, Os = e.Os, Caps = e.Caps,
                 Other = e.IsOther, Paused = e.Paused, PausedByPeer = p.Remote?.Paused == true, Allow = Perms.CleanAllow(e.Allow, e.Relation),
                 Remote = p.Remote, Refused = p.Refused?.Text,
             });
