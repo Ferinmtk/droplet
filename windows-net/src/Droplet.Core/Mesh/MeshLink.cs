@@ -64,6 +64,12 @@ public sealed class MeshLink
     /// <summary>What the peer said about itself in hello or welcome.</summary>
     public JsonObject Hello { get; internal set; } = [];
 
+    /// <summary>The largest frame either way: 1 MiB, or 256 KB on an iPhone's channel.</summary>
+    public int MaxFrame { get; init; } = MeshProtocol.MaxFrame;
+
+    /// <summary>The iPhone's connection, when this link is an iPhone's data channel (docs/iphone.md).</summary>
+    public Iphone.IphoneConn? Browser { get; init; }
+
     /// <summary>Kept open however idle: the link with a phone serving this network's hotspot, which is how it knows this device is there.</summary>
     public bool Keep { get; internal set; }
 
@@ -151,7 +157,7 @@ public sealed class MeshLink
             {
                 return (WebSocketMessageType.Close, null);
             }
-            if (assembled.Length + r.Count > MeshProtocol.MaxFrame)
+            if (assembled.Length + r.Count > MaxFrame)
             {
                 throw new FrameTooLargeException();
             }
@@ -174,7 +180,7 @@ public sealed class MeshLink
             return false;
         }
         var data = Json.ToUtf8(msg);
-        if (data.Length > MeshProtocol.MaxFrame)
+        if (data.Length > MaxFrame)
         {
             log.LogWarning("mesh: not sending a {Type} message of {Bytes} bytes: over the frame limit", msg.Str("t"), data.Length);
             return false;

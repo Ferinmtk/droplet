@@ -254,6 +254,25 @@ public static class Certificates
     }
 
     /// <summary>
+    /// ECDSA P-256 / SHA-256 by a bare public key (a browser's SPKI, DER). The signature may
+    /// be DER, or the raw 64-byte r‖s that WebCrypto makes.
+    /// </summary>
+    public static bool VerifyKey(byte[] spki, byte[] signature, byte[] data)
+    {
+        try
+        {
+            using var ec = ECDsa.Create();
+            ec.ImportSubjectPublicKeyInfo(spki, out _);
+            var format = signature.Length == 64 ? DSASignatureFormat.IeeeP1363FixedFieldConcatenation : DSASignatureFormat.Rfc3279DerSequence;
+            return ec.VerifyData(data, signature, HashAlgorithmName.SHA256, format);
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// The certificate joined with its key in a form the platform's TLS stack can use.
     /// On Windows, SChannel can't use an ephemeral (in-memory) key for TLS, so the pair is
     /// round-tripped through PKCS#12 into the user's key store; the key file is deleted

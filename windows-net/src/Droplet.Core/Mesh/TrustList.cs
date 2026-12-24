@@ -13,6 +13,13 @@ public static class TrustSource
 
     /// <summary>Paired directly by the owner. Only goes when unpaired.</summary>
     public const string Paired = "paired";
+
+    /// <summary>
+    /// The iPhone web app, paired over WebRTC (docs/iphone.md): a bare public key
+    /// (<see cref="TrustEntry.Key"/>) instead of a certificate. It never takes part in TLS
+    /// and is never dialled; it connects while it's open. Only goes when unpaired.
+    /// </summary>
+    public const string Browser = "browser";
 }
 
 /// <summary>One trusted peer (docs/mesh.md §3). The certificate is kept in full.</summary>
@@ -72,6 +79,14 @@ public sealed record TrustEntry
     /// </summary>
     [JsonPropertyName("nickname")] public string Nickname { get; init; } = "";
 
+    /// <summary>A browser's public key (base64 SPKI); null for every other peer.</summary>
+    [JsonPropertyName("key")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Key { get; init; }
+
+    /// <summary>The iPhone web app: never dialled, never a TLS peer.</summary>
+    [JsonIgnore] public bool IsBrowser => Source == TrustSource.Browser;
+
     /// <summary>Someone else's device.</summary>
     [JsonIgnore] public bool IsOther => Relation == Perms.Other;
 
@@ -120,6 +135,67 @@ public sealed record TrustEntry
             Allow = Perms.CleanAllow(allow, Perms.CleanRelation(relation)),
             Paused = paused,
         };
+    }
+
+    /// <summary>
+    /// A checked entry for a browser peer (the iPhone web app, docs/iphone.md): a bare P-256
+    /// public key, no certificate. Its fingerprint is the SHA-256 of the key's
+    /// SubjectPublicKeyInfo, and its id the first 16 hex of that. Throws <see cref="FormatException"/>.
+    /// </summary>
+    public static TrustEntry MakeBrowser(string? name, string? key, string? os = "ios", string? fp = null, string? relation = null,
+        IEnumerable<KeyValuePair<string, bool>>? allow = null, bool paused = false)
+    {
+        var spki = P256Spki(key);
+        var real = Fingerprint.Of(spki);
+        if (fp is not null && Fingerprint.Normalize(fp) != real)
+        {
+            throw new FormatException("the fingerprint doesn't match the key");
+        }
+        return new TrustEntry
+        {
+            Id = real[..16],
+            Name = Clean.Name(name, "iPhone"),
+            Fp = real,
+            CertPem = "",
+            Source = TrustSource.Browser,
+            Os = Truncate(Clean.Name(os), 20),
+            Added = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            Relation = Perms.CleanRelation(relation),
+            Allow = Perms.CleanAllow(allow, Perms.CleanRelation(relation)),
+            Paused = paused,
+            Key = Convert.ToBase64String(spki),
+        };
+    }
+
+    /// <summary>A browser's public key (base64 of its SubjectPublicKeyInfo DER), checked to be EC P-256. Throws <see cref="FormatException"/>.</summary>
+    public static byte[] P256Spki(object? key)
+    {
+        if (key is not string s || s.Length == 0 || s.Length > 400 || s.Length % 4 != 0 ||
+            !s.All(c => char.IsAsciiLetterOrDigit(c) || c is '+' or '/' or '='))
+        {
+            throw new FormatException("bad key");
+        }
+        byte[] spki;
+        try
+        {
+            spki = Convert.FromBase64String(s);
+            using var ec = System.Security.Cryptography.ECDsa.Create();
+            ec.ImportSubjectPublicKeyInfo(spki, out var read);
+            if (read != spki.Length)
+            {
+                throw new FormatException("bad key");
+            }
+            var curve = ec.ExportParameters(false).Curve;
+            if (curve.Oid?.Value != "1.2.840.10045.3.1.7" && curve.Oid?.FriendlyName is not ("nistP256" or "ECDSA_P256"))
+            {
+                throw new FormatException("not a P-256 key");
+            }
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            throw new FormatException("not an EC public key");
+        }
+        return spki;
     }
 
     internal static string Truncate(string s, int n) => s.Length > n ? s[..n] : s;
@@ -188,6 +264,19 @@ public sealed class TrustList
                 obj.Remove("relation");
                 obj.Remove("allow");
                 obj.Remove("paused");
+                if (obj.Str("source") == TrustSource.Browser)
+                {
+                    var b = TrustEntry.MakeBrowser(obj.Str("name"), obj.Str("key"), obj.Str("os"), fp, relation, allow, paused) with
+                    {
+                        Added = obj.Int("added") is { } a && a > 0 ? a : DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                        Nickname = Names.CleanNickname(obj.Str("nickname")),
+                    };
+                    if (b.Fp != ownFp)
+                    {
+                        loaded[b.Fp] = b;
+                    }
+                    continue;
+                }
                 var stored = obj.Deserialize<TrustEntry>();
                 if (stored is null)
                 {
@@ -229,6 +318,9 @@ public sealed class TrustList
             return peers.GetValueOrDefault(fp);
         }
     }
+
+    /// <summary>Trusted as a TLS peer: anything but a browser (whose fingerprint is of a key, not a certificate).</summary>
+    public TrustEntry? GetTlsPeer(string? fp) => Get(fp) is { IsBrowser: false } e ? e : null;
 
     /// <summary>Every trusted peer, by name.</summary>
     public List<TrustEntry> All()
@@ -299,6 +391,29 @@ public sealed class TrustList
             Save();
         }
         CertificatesChanged?.Invoke();
+    }
+
+    /// <summary>Trusts a browser peer paired over WebRTC (docs/iphone.md). Not a TLS peer, so the mesh port's trust doesn't change.</summary>
+    public void AddBrowser(TrustEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        if (!entry.IsBrowser)
+        {
+            throw new ArgumentException("not a browser entry", nameof(entry));
+        }
+        lock (gate)
+        {
+            if (peers.TryGetValue(entry.Fp, out var old))
+            {
+                if (!old.IsBrowser)
+                {
+                    throw new InvalidOperationException("that key belongs to another peer");
+                }
+                entry = entry with { Nickname = entry.Nickname.Length > 0 ? entry.Nickname : old.Nickname };
+            }
+            peers[entry.Fp] = entry;
+            Save();
+        }
     }
 
     /// <summary>Stops trusting a peer. Returns what was removed.</summary>
@@ -474,7 +589,7 @@ public sealed class TrustList
         }
         lock (gate)
         {
-            if (fp is null || !peers.TryGetValue(fp, out var e) || e.Source != TrustSource.Paired || e.Name == clean)
+            if (fp is null || !peers.TryGetValue(fp, out var e) || e.Source == TrustSource.Roster || e.Name == clean)
             {
                 return null;
             }

@@ -128,6 +128,48 @@ public sealed class RemoteDispatcher : IAsyncDisposable
 
     bool Has(string capability) => enabled().Contains(capability) && Can(capability);
 
+    /// <summary>
+    /// Puts text on the clipboard because its owner asked for it there (an iPhone's Send
+    /// clipboard, docs/iphone.md §3.4): applied even with automatic clipboard sync off, as
+    /// long as this PC has a clipboard. Returns null when it's on the clipboard, else why not.
+    /// </summary>
+    public async Task<string?> ApplyClipAsync(string text, string who)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return "no text";
+        }
+        if (System.Text.Encoding.UTF8.GetByteCount(text) > ClipboardSync.MaxBytes)
+        {
+            return "too much text";
+        }
+        if (services.Clipboard is not { } clipboard)
+        {
+            return "this PC has no clipboard droplet can use";
+        }
+        var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!serial.Writer.TryWrite(() =>
+            {
+                Clip.Applying(text);
+                try
+                {
+                    clipboard.WriteText(text);
+                    log.LogInformation("remote: clipboard set from {Who} ({Chars} characters)", who, text.Length);
+                    done.TrySetResult(null);
+                }
+                catch (Exception e)
+                {
+                    log.LogWarning("remote: clipboard from {Who}: {Error}", who, e.Message);
+                    done.TrySetResult($"couldn't set the clipboard: {e.Message}");
+                }
+                return Task.CompletedTask;
+            }))
+        {
+            return "this PC is shutting down";
+        }
+        return await done.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+    }
+
     async Task Work()
     {
         await foreach (var job in serial.Reader.ReadAllAsync().ConfigureAwait(false))

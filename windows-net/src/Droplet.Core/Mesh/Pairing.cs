@@ -82,7 +82,9 @@ public static class PairState
 /// <param name="Code">The code to compare.</param>
 /// <param name="Created">When it was made.</param>
 /// <param name="State">Where it stands.</param>
-public sealed record PairRequestInfo(string Request, string Id, string Name, string Os, string Fp, string Code, DateTimeOffset Created, string State);
+/// <param name="Browser">The iPhone web app (docs/iphone.md): its fingerprint is of a bare key, not a certificate.</param>
+public sealed record PairRequestInfo(string Request, string Id, string Name, string Os, string Fp, string Code, DateTimeOffset Created, string State,
+    bool Browser = false);
 
 /// <summary>
 /// The responder's side: pairing requests other devices made to this one. The HTTP
@@ -117,6 +119,7 @@ public sealed class IncomingPairings(MeshIdentity identity, TimeProvider? clock 
         public required string Commit { get; init; }
         public required string NonceR { get; init; }
         public required DateTimeOffset Created { get; init; }
+        public bool Browser { get; init; }
         public string State { get; set; } = PairState.New;
         public string? Code { get; set; }
     }
@@ -140,8 +143,13 @@ public sealed class IncomingPairings(MeshIdentity identity, TimeProvider? clock 
         }
     }
 
-    /// <summary>Step 1, <c>POST /mesh/pair</c>. Returns the HTTP status and body.</summary>
-    public (int Status, JsonObject Body) Open(JsonObject? body, string myId, string myName)
+    /// <summary>
+    /// Step 1, <c>POST /mesh/pair</c>. Returns the HTTP status and body.
+    /// <paramref name="browser"/>: the iPhone web app over WebRTC (docs/iphone.md §3.2). It has
+    /// a bare P-256 key (<c>key</c>, base64 SPKI) instead of a certificate; its fingerprint,
+    /// the transcript's fpI, is the key's SHA-256, and its id the first 16 hex of that.
+    /// </summary>
+    public (int Status, JsonObject Body) Open(JsonObject? body, string myId, string myName, bool browser = false)
     {
         if (body is null)
         {
@@ -149,7 +157,7 @@ public sealed class IncomingPairings(MeshIdentity identity, TimeProvider? clock 
         }
         var peerId = body.Str("id");
         var commit = body.Str("commit");
-        if (peerId is null || !MeshIdentity.PeerIdPattern().IsMatch(peerId))
+        if (!browser && (peerId is null || !MeshIdentity.PeerIdPattern().IsMatch(peerId)))
         {
             return (400, Error("bad id"));
         }
@@ -160,12 +168,17 @@ public sealed class IncomingPairings(MeshIdentity identity, TimeProvider? clock 
         byte[] der;
         try
         {
-            der = Certificates.PemToDer(body.Str("cert"));
+            der = browser ? TrustEntry.P256Spki(body.Str("key")) : Certificates.PemToDer(body.Str("cert"));
         }
         catch (FormatException e)
         {
-            return (400, Error("bad certificate: " + e.Message));
+            return (400, Error((browser ? "bad key: " : "bad certificate: ") + e.Message));
         }
+        if (browser)
+        {
+            peerId = Fingerprint.Of(der)[..16];
+        }
+        ArgumentNullException.ThrowIfNull(peerId);
         var fp = Fingerprint.Of(der);
         if (fp == identity.Fingerprint)
         {
@@ -192,7 +205,7 @@ public sealed class IncomingPairings(MeshIdentity identity, TimeProvider? clock 
             requests[rid] = new Req
             {
                 Id = rid, Request = rid, PeerId = peerId, Name = Clean.Name(body.Str("name"), peerId),
-                Os = TrustEntry.Truncate(os, 20), Fp = fp, Der = der, Commit = commit, NonceR = nonceR, Created = now,
+                Os = TrustEntry.Truncate(os, 20), Fp = fp, Der = der, Commit = commit, NonceR = nonceR, Created = now, Browser = browser,
             };
         }
         return (200, new JsonObject
@@ -228,7 +241,8 @@ public sealed class IncomingPairings(MeshIdentity identity, TimeProvider? clock 
                 {
                     raw = [];
                 }
-                ok = raw.Length > 0 && Certificates.Verify(r.Der, raw, PairingCrypto.Transcript(r.Fp, identity.Fingerprint, nonceI!, r.NonceR));
+                var data = PairingCrypto.Transcript(r.Fp, identity.Fingerprint, nonceI!, r.NonceR);
+                ok = raw.Length > 0 && (r.Browser ? Certificates.VerifyKey(r.Der, raw, data) : Certificates.Verify(r.Der, raw, data));
             }
             if (!ok)
             {
@@ -302,7 +316,7 @@ public sealed class IncomingPairings(MeshIdentity identity, TimeProvider? clock 
         }
     }
 
-    static PairRequestInfo Public(Req r) => new(r.Request, r.PeerId, r.Name, r.Os, r.Fp, r.Code ?? "", r.Created, r.State);
+    static PairRequestInfo Public(Req r) => new(r.Request, r.PeerId, r.Name, r.Os, r.Fp, r.Code ?? "", r.Created, r.State, r.Browser);
 
     static JsonObject Error(string message) => new() { ["error"] = message };
 }

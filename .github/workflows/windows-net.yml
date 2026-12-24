@@ -84,6 +84,13 @@ jobs:
 
       # The test projects are Microsoft.Testing.Platform apps: run them directly. The interop
       # tests need Linux (the reference agent), so they're left to the Linux job.
+      # the iPhone link's transport first, on its own: it loads a native library
+      - name: iPhone transport tests
+        env:
+          DROPLET_IPHONE_REQUIRED: '1'
+          GOTRACEBACK: all
+        run: ./tests/Droplet.Core.Tests/bin/Release/net10.0/Droplet.Core.Tests.exe -class Droplet.Core.Tests.IphoneTransportTests -reporter verbose -diagnostics
+
       - name: Core tests (unit)
         env:
           DROPLET_IPHONE_REQUIRED: '1'
