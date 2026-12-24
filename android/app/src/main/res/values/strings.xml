@@ -421,7 +421,9 @@
     <string name="mesh_off_now">Direct connections are off. Turn them on in Settings.</string>
     <string name="mesh_no_input">This phone doesn\'t take keyboard and mouse input.</string>
     <string name="mesh_no_cmd">This phone doesn\'t take commands.</string>
-    <string name="mesh_file_from">%1$s sent a file</string>
+    <string name="mesh_file_from">Dropped in from %1$s</string>
+    <string name="mesh_file_open">Open</string>
+    <string name="mesh_file_share">Share</string>
     <string name="mesh_receiving">Receiving from %1$s</string>
     <string name="mesh_pair_request">%1$s wants to pair</string>
     <string name="mesh_pair_request_code">Code %1$s. Tap to answer.</string>
