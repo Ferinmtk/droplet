@@ -4,8 +4,9 @@
 name: ios-mesh
 
 on:
+  # pull requests run it; a push runs it only on the branches PRs go into
   push:
-    branches: ['**']
+    branches: [main, develop]
     paths:
       - 'ios/DropletMesh/**'
       - 'agent/**'
