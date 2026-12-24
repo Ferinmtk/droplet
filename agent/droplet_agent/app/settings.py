@@ -91,6 +91,10 @@ class SettingsPage(QWidget):
         form.addRow("Hub", self.hub)
         self.form = form                  # the Hub row shows only on a computer linked to one
         form.addRow("Received files", self.folder)
+        # saved at once: the agent asks for it each time a file arrives, so no restart
+        self.per_device = Switch("A folder for each device (droplet/iPhone, droplet/Maryanne…)")
+        self.per_device.toggled.connect(self._save_per_device)
+        form.addRow("", self.per_device)
         note = label("Your devices show this name; renaming tells the connected ones at once. Paired "
                      "devices check the fingerprint.", muted=True, wrap=True)
         me.setLayout(vbox(form, note, spacing=8, margins=(16, 14, 16, 14)))
@@ -168,6 +172,9 @@ class SettingsPage(QWidget):
         self.hub.setText(f"Linked to {hub}" if hub else "")
         self.form.setRowVisible(self.hub, bool(hub))
         self.folder.setText(str(config.downloads_dir(cfg)))
+        self.per_device.blockSignals(True)
+        self.per_device.setChecked(bool((cfg.get("mesh") or {}).get("folder_per_device")))
+        self.per_device.blockSignals(False)
         self.tray.blockSignals(True)
         self.tray.setChecked(tray.autostart_path().exists())
         self.tray.blockSignals(False)
@@ -182,6 +189,17 @@ class SettingsPage(QWidget):
         self.pause_all.setChecked(bool(status.get("paused_all")))
         self.pause_all.blockSignals(False)
         self.fp.setText(model.grouped_fp(str(status.get("fp") or ""), per_line=8))
+
+    def _save_per_device(self, on: bool):
+        from .. import config
+        try:
+            cfg = config.load()
+            if not isinstance(cfg.get("mesh"), dict):
+                cfg["mesh"] = {}
+            cfg["mesh"]["folder_per_device"] = bool(on)
+            config.save(cfg)
+        except Exception as e:
+            self.apply_note.setText(f"Couldn't save that: {e}")
 
     # --- changing ---
     def values(self) -> dict:

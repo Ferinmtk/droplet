@@ -122,7 +122,7 @@ class Instance:
     def identity(self):
         return identity.load_or_create(self.home / ".config/droplet-agent/mesh")
 
-    def downloads(self):
+    def downloads(self, fp=None):
         return self.home / "Downloads/droplet"
 
     def chat(self):

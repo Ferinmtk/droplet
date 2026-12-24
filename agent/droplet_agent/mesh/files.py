@@ -49,6 +49,13 @@ def safe_name(raw) -> str:
     return name or "file"
 
 
+def device_folder(base: Path, device_name) -> Path:
+    """The folder inside [base] for one device's files: its name, made safe for a folder name."""
+    raw = str(device_name or "").replace("/", "-").replace("\\", "-")
+    name = safe_name(raw) if raw.strip() else ""
+    return base / (name if name and name != "file" else "device")
+
+
 def unique_path(directory: Path, name: str) -> Path:
     p = directory / name
     stem, suffix = p.stem, p.suffix
