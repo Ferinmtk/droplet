@@ -1,7 +1,7 @@
 import Foundation
 
 /// The little HTTP/1.1 the mesh port speaks (docs/mesh.md §9.3 to §9.5): request and response
-/// heads, JSON bodies with a Content-Length, and single byte ranges.
+/// heads, JSON bodies with a Content-Length and single byte ranges.
 public struct HTTPHead {
     public var startLine: [String]
     /// Header names are lowercase.
@@ -84,7 +84,7 @@ public struct HTTPHead {
 
 /// A `Range` header against a file of `size` bytes (files.py parse_range).
 public enum ByteRange: Equatable {
-    /// No range, or a form that isn't supported: the whole file.
+    /// No range or a form that isn't supported: the whole file.
     case whole
     /// First and last byte, inclusive.
     case range(Int64, Int64)

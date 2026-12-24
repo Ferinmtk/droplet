@@ -6,7 +6,7 @@ import Security
 /// certificate's DER as 64 lowercase hex characters, *is* the peer.
 ///
 /// The private key is made in the Keychain and only used through it: TLS signs with it
-/// through the `SecIdentity`, and so does the pairing proof.
+/// through the `SecIdentity` and so does the pairing proof.
 public final class MeshIdentity {
     public let certificateDER: Data
     public let fingerprint: String

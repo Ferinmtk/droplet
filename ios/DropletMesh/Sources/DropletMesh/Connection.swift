@@ -52,7 +52,7 @@ final class MeshConnection: @unchecked Sendable {
                 case .failed(let e):
                     once.run { k.resume(throwing: MeshError(Self.describe(e))) }
                 case .waiting(let e):
-                    // refused, or no route: for the mesh that's a failure, not something to wait out
+                    // refused or no route: for the mesh that's a failure, not something to wait out
                     once.run { k.resume(throwing: MeshError(Self.describe(e))) }
                     self?.nw.cancel()
                 case .cancelled:
@@ -136,7 +136,7 @@ final class MeshConnection: @unchecked Sendable {
     }
 
     /// Up to and including the blank line that ends an HTTP head. nil if the connection ended
-    /// first, or the head is longer than `limit`.
+    /// first or the head is longer than `limit`.
     func readHead(limit: Int = Mesh.maxHead) async throws -> Data? {
         let marker = Data("\r\n\r\n".utf8)
         while true {
@@ -152,7 +152,7 @@ final class MeshConnection: @unchecked Sendable {
         }
     }
 
-    /// Exactly `n` bytes, or an error if the connection ends first.
+    /// Exactly `n` bytes or an error if the connection ends first.
     func readExactly(_ n: Int) async throws -> Data {
         while buffer.count < n {
             guard let d = try await receive(max: Swift.max(65536, n - buffer.count)) else {

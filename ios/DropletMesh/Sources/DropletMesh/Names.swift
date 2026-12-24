@@ -59,7 +59,7 @@ public enum Names {
         public var errorDescription: String? { message }
     }
 
-    /// A name someone typed (this device's, or a nickname): runs of white space become one,
+    /// A name someone typed (this device's or a nickname): runs of white space become one,
     /// 1 to `limit` characters, no control characters.
     public static func check(_ v: String, what: String = "a name", limit: Int = maxName, emptyOK: Bool = false) throws -> String {
         for u in v.unicodeScalars {

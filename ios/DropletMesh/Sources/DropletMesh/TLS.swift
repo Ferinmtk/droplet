@@ -77,7 +77,7 @@ enum MeshTLS {
         return p
     }
 
-    /// Network.framework has no public switch for "request a client certificate, but don't
+    /// Network.framework has no public switch for "request a client certificate but don't
     /// require one", which a responder needs so a pairing client (with no certificate yet) can
     /// connect. Security exports it (`sec_protocol_options_set_peer_authentication_optional`,
     /// SPI since iOS 14), so it's looked up at run time. When it's missing, the server requires

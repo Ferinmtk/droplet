@@ -32,7 +32,7 @@ final class IdentityTests: KeychainTestCase {
         let attrs = SecKeyCopyAttributes(key) as! [String: Any]
         XCTAssertEqual(attrs[kSecAttrKeyType as String] as? String, kSecAttrKeyTypeECSECPrimeRandom as String)
         XCTAssertEqual((attrs[kSecAttrKeySizeInBits as String] as? NSNumber)?.intValue, 256)
-        // the PEM round-trips, and garbage in a PEM wrapper doesn't
+        // the PEM round-trips and garbage in a PEM wrapper doesn't
         XCTAssertEqual(PEM.toDER(id.certificatePEM), id.certificateDER)
         XCTAssertNil(PEM.toDER("-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"))
         XCTAssertNil(PEM.toDER(id.certificatePEM + id.certificatePEM))

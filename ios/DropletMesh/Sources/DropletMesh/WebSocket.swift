@@ -136,7 +136,7 @@ public enum WebSocket {
         }
     }
 
-    /// Joins fragments into messages, and keeps their total under the limit.
+    /// Joins fragments into messages and keeps their total under the limit.
     public struct Assembler {
         public let maxMessage: Int
         private var parts = Data()
