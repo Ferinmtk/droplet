@@ -854,7 +854,7 @@ object Mesh {
      * and Open and Share. Several files from one device stack in one group.
      */
     private fun fileNotification(from: String, fileName: String, bytes: Long, mime: String,
-                                 uri: android.net.Uri?, code: Int): android.app.Notification {
+                                 uri: android.net.Uri?, code: Int): NotificationCompat.Builder {
         val b = NotificationCompat.Builder(app, Notifs.CH_INBOX)
             .setSmallIcon(R.drawable.ic_drop)
             .setColor(androidx.core.content.ContextCompat.getColor(app, R.color.primary))
@@ -876,7 +876,7 @@ object Mesh {
                 b.setStyle(NotificationCompat.BigPictureStyle().bigPicture(thumb).bigLargeIcon(null as android.graphics.Bitmap?))
             }
         }
-        return b.build()
+        return b
     }
 
     /** A small preview of a received photo or video, or null if it can't be read. */
